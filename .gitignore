@@ -1,0 +1,8 @@
+node_modules/
+.DS_Store
+Thumbs.db
+*.safetensors
+*.gguf
+*.bin
+*.pt
+.env

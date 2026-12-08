@@ -1,0 +1,10 @@
+{
+  "name": "the-keep",
+  "version": "0.1.0",
+  "description": "Free tools to own your AI and the devices you paid for. Anything you take from The Keep, you keep.",
+  "keywords": ["pi-package", "agent-skills", "local-ai", "open-weights"],
+  "author": "Jurica Dujmović",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "https://github.com/Daeliel/the-keep" },
+  "pi": { "skills": ["./skills"] }
+}
