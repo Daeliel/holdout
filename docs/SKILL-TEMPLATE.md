@@ -12,6 +12,8 @@ description: >-
   say. Under 1024 characters. Keep the ">-" line and indent every line by two spaces, so colons and
   quotes in the text cannot break the header.
 license: MIT
+metadata:
+  version: "0.1.0"
 ---
 
 # Title
@@ -43,4 +45,5 @@ Checklist before adding a skill to The Keep:
 2. Asks before anything that downloads, spends, changes or deletes.
 3. No em dashes, no hype, written for someone who has never heard of the topic.
 4. Added to the README index and CHANGELOG, with a link to the post that explains it.
-5. Installed from GitHub with `pi install git:github.com/Daeliel/the-keep` and loaded with no skill warnings.
+5. Version bumped in package.json and in the skill's `metadata.version`, so readers get the update notice.
+6. Installed from GitHub with `pi install git:github.com/Daeliel/the-keep` and loaded with no skill warnings.

@@ -40,6 +40,14 @@ With [Pi](https://pi.dev):
 pi install git:github.com/Daeliel/the-keep
 ```
 
+To get the latest version later:
+
+```
+pi update --extensions
+```
+
+You only need that for changes to the skills themselves. New model picks reach you without updating, because the skill reads them fresh from this repository every time it runs. The skill also tells you when a newer version is out.
+
 The skills follow the open [Agent Skills](https://agentskills.io/specification) format, so they also work in other agents that read it. You can also copy a single skill folder into your agent's skills directory.
 
 ## Layout
