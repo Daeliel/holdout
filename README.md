@@ -11,6 +11,8 @@ Every kit here is free, open and runs on hardware you own. Each one links to the
 
 Skills can tell an AI agent to run commands on your machine. Read a skill before you install it. Every skill in The Keep asks before it downloads, changes or deletes anything, and none of them handle your passwords or access tokens. The one exception is on purpose: when you tell the keep skill to "keep the latest picks", that is your yes, and it starts the downloads right away while showing you each one so you can stop it.
 
+The keep skill also runs a small script of mine, [keep.mjs](skills/models/keep/scripts/keep.mjs), when your computer has Node.js 18 or newer (every Pi install does). It has no outside dependencies and fits in one read, so you can check exactly what it does. Without Node.js, the skill falls back to plain step-by-step instructions ([MANUAL.md](skills/models/keep/MANUAL.md)).
+
 ## Works best with a capable model
 
 Skills are instructions that an AI model reads and carries out, so the result depends on the model running them. I write every skill to work on small local models as well as large ones, but small models still misread steps more often. If a skill fails, gets stuck or does something odd, [report it](https://github.com/Daeliel/the-keep/issues/new?template=skill-problem.md) and name the model you used. Those reports are how the skills get sturdier.
@@ -57,6 +59,7 @@ The skills follow the open [Agent Skills](https://agentskills.io/specification) 
 - `devices/` unlocking and enhancing hardware you own
 - `models/` model cards, training notes and checksums for models I train (weights are linked, never stored here)
 - `lab/` everything else
+- `tests/` automated tests for the scripts (`npm test`)
 - `picks/` the models recommended in the newsletter, newest first ([PICKS.md](picks/PICKS.md))
 
 ## Disclaimer

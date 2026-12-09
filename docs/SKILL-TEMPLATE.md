@@ -39,6 +39,8 @@ Task progress:
 What to tell the user at the end.
 ```
 
+Anything a model would have to calculate, compare or verify belongs in a script in the skill's `scripts/` folder, written for Node.js 18 with no dependencies, with a `MANUAL.md` fallback for machines without Node. Leave only the conversation to the model.
+
 Checklist before adding a skill to The Keep:
 
 1. Tested end to end on a local model, not only a frontier one.
@@ -46,4 +48,5 @@ Checklist before adding a skill to The Keep:
 3. No em dashes, no hype, written for someone who has never heard of the topic.
 4. Added to the README index and CHANGELOG, with a link to the post that explains it.
 5. Version bumped in package.json and in the skill's `metadata.version`, so readers get the update notice.
-6. Installed from GitHub with `pi install git:github.com/Daeliel/the-keep` and loaded with no skill warnings.
+6. Scripts covered by tests in `tests/`, and `npm test` passes.
+7. Installed from GitHub with `pi install git:github.com/Daeliel/the-keep` and loaded with no skill warnings.

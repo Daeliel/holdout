@@ -2,6 +2,15 @@
 
 New kits and changes, newest first.
 
+## 0.4.0 (2026-12-09)
+
+- **keep**: a helper script now does every deterministic step: hardware detection, settings, reading the picks, matching names, ranking search results, choosing the file that fits, background downloads that resume after a dropped connection, SHA-256 checks against Hugging Face and the newsletter's published checksum, the second copy and the manifest. The model only talks to you. Needs Node.js 18 or newer (every Pi install has it); without it, the skill follows plain step-by-step instructions instead.
+- **tests**: 55 automated tests run the script against a fake Hugging Face.
+
+## 0.3.0 (2026-12-09)
+
+- **keep**: download progress now comes from a small script shipped with the skill, so speed and time left are always right, even on small models.
+
 ## 0.2.0 (2026-12)
 
 - **keep** (skill): type `keep <model>` and the model is yours for good, saved to your own drive with its license as of that day, a pinned version, checksums, a backup copy and the engine that runs it. Short or informal model names work, and so do other words: save, download, get, grab, back up, archive. It picks the file that fits your machine, shows download progress, and asks for your folders only once.

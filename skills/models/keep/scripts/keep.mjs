@@ -1,0 +1,634 @@
+#!/usr/bin/env node
+// keep.mjs: the deterministic half of The Keep's "keep" skill.
+// The agent talks to the user; this script does the measuring, matching,
+// downloading, checking and record keeping, so results never depend on how
+// well a model does arithmetic. No dependencies beyond Node.js 18 or newer.
+// MIT License, (c) 2026 Jurica Dujmovic. https://github.com/Daeliel/the-keep
+//
+// Every command prints one JSON object. Show the user its "say" field.
+// Commands:
+//   detect                          hardware and installed engines
+//   settings [--set key=value ...]  show or change saved settings
+//   setup --archive DIR --second DIR|none --engine NAME   first-run settings
+//   picks                           the newsletter's picks, checked against this machine
+//   match "<name>"                  is this name one of the picks?
+//   search "<name>"                 find a model on Hugging Face, ranked
+//   choose <repo> [--file F] [--revision SHA]   pick the file that fits
+//   check <repo> [--file F]         already kept? already on disk elsewhere?
+//   download <repo> --file F --revision SHA [--sha256 H]   start a background download
+//   status [--dest DIR]             progress of the running job
+//   copy [--dest DIR]               copy a kept model to the second-copy folder, in the background
+//   record [--dest DIR]             save the record: DOWNLOADED.txt and a MANIFEST.md row
+//   version                         is a newer version of The Keep out?
+
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { spawn, spawnSync } from 'node:child_process';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+import { fileURLToPath } from 'node:url';
+
+const VERSION = '0.4.0';
+const HF = (process.env.KEEP_HF_BASE || 'https://huggingface.co').replace(/\/$/, '');
+const PICKS_URL = process.env.KEEP_PICKS_URL || 'https://raw.githubusercontent.com/Daeliel/the-keep/main/picks/PICKS.md';
+const VERSION_URL = process.env.KEEP_VERSION_URL || 'https://raw.githubusercontent.com/Daeliel/the-keep/main/package.json';
+const HOME = process.env.KEEP_HOME || os.homedir();
+const SETTINGS_DIR = path.join(HOME, '.the-keep');
+const SETTINGS = path.join(SETTINGS_DIR, 'keep.json');
+const OLD_SETTINGS = path.join(SETTINGS_DIR, 'archive-baseline.json');
+const SELF = fileURLToPath(import.meta.url);
+const GB = 1e9;
+const ISSUES = 'https://github.com/Daeliel/the-keep/issues/new?template=skill-problem.md';
+
+const CONVERTERS = ['ggml-org', 'unsloth', 'bartowski', 'lmstudio-community'];
+const MAKERS = [
+  [/^qwen|^qwq/, 'Qwen'], [/^llama|^metallama/, 'meta-llama'], [/^gemma/, 'google'],
+  [/^mistral|^mixtral|^ministral|^magistral|^devstral|^codestral/, 'mistralai'], [/^phi/, 'microsoft'],
+  [/^deepseek/, 'deepseek-ai'], [/^glm/, 'zai-org'], [/^olmo/, 'allenai'], [/^granite/, 'ibm-granite'],
+  [/^smollm/, 'HuggingFaceTB'], [/^kimi/, 'moonshotai'], [/^nemotron/, 'nvidia'], [/^gptoss/, 'openai'],
+];
+const VARIANTS = ['uncensored', 'abliterated', 'coder', 'instruct', 'thinking', 'base', 'vision', 'math', 'heretic'];
+const REPO_RE = /^[A-Za-z0-9][\w.-]*\/[\w.-]+$/;
+const PERMISSIVE = /^(apache-2\.0|mit|bsd|bsd-2-clause|bsd-3-clause|cc-by-4\.0|unlicense|cc0-1\.0)$/i;
+
+// ---------- small helpers ----------
+function out(obj) { process.stdout.write(JSON.stringify(obj, null, 2) + '\n'); }
+function fail(say, extra = {}) { out({ ok: false, say, ...extra }); process.exit(1); }
+function pad(n) { return String(n).padStart(2, '0'); }
+function today() { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; }
+function addMonths(iso, n) { const [y, m, d] = iso.split('-').map(Number); const t = new Date(y, m - 1 + n, d); return `${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())}`; }
+function gb(bytes) { return Math.round(bytes / GB * 10) / 10; }
+function fmtGB(bytes) { return (bytes / GB).toFixed(1); }
+// Memory is sold in binary gigabytes: a "24 GB" card holds 25.8 decimal GB. Show it the way it is sold.
+function memLabel(decimalGB) { return `${Math.round(decimalGB * GB / 2 ** 30)} GB`; }
+function fromMarketed(gbSold) { return gb(Number(gbSold) * 2 ** 30); }
+function norm(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9]/g, ''); }
+function fmtLeft(sec) {
+  if (!isFinite(sec) || sec < 0) return 'unknown time';
+  if (sec < 90) return `about ${Math.round(sec)} s`;
+  if (sec < 5400) return `about ${Math.round(sec / 60)} min`;
+  return `about ${(sec / 3600).toFixed(1)} h`;
+}
+function parseArgs(argv) {
+  const pos = []; const opt = {};
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a.startsWith('--')) {
+      const k = a.slice(2); const next = argv[i + 1];
+      if (next === undefined || next.startsWith('--')) opt[k] = true;
+      else { opt[k] = opt[k] === undefined ? next : [].concat(opt[k], next); i++; }
+    } else pos.push(a);
+  }
+  return { pos, opt };
+}
+function run(cmd, a, timeout = 8000) {
+  try {
+    const r = spawnSync(cmd, a, { encoding: 'utf8', timeout, windowsHide: true });
+    if (r.status === 0) return (r.stdout || '').trim();
+  } catch { /* not installed */ }
+  return null;
+}
+function headers() {
+  const h = { 'User-Agent': `the-keep/${VERSION}` };
+  if (process.env.HF_TOKEN) h.Authorization = `Bearer ${process.env.HF_TOKEN}`;
+  return h;
+}
+async function getJSON(url) {
+  const r = await fetch(url, { headers: headers() });
+  if (!r.ok) { const e = new Error(`HTTP ${r.status} from ${url.replace(/\?.*/, '')}`); e.status = r.status; throw e; }
+  return r.json();
+}
+async function getText(url) {
+  const r = await fetch(url, { headers: { 'User-Agent': `the-keep/${VERSION}` } });
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return r.text();
+}
+function readJSON(p) { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch { return null; } }
+function writeJSON(p, v) {
+  fs.mkdirSync(path.dirname(p), { recursive: true });
+  const t = `${p}.${process.pid}.tmp`;
+  fs.writeFileSync(t, JSON.stringify(v, null, 2));
+  try { fs.renameSync(t, p); } catch { fs.copyFileSync(t, p); fs.rmSync(t, { force: true }); }
+}
+function freeBytes(dir) {
+  try { let d = dir; while (!fs.existsSync(d)) d = path.dirname(d); const s = fs.statfsSync(d); return s.bavail * s.bsize; } catch { return null; }
+}
+function cmpVer(a, b) { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); } return 0; }
+
+// ---------- settings ----------
+function loadSettings() {
+  let s = readJSON(SETTINGS);
+  if (!s) { const old = readJSON(OLD_SETTINGS); if (old) { s = old; if (!s.format) s.format = formatFor(s.engine); writeJSON(SETTINGS, s); } }
+  return s;
+}
+function needSettings() {
+  const s = loadSettings();
+  if (!s || !s.archive) fail('No settings yet. Run setup first: ask the user for the archive folder, a second-copy folder (or none) and the engine they run models with.', { need: 'setup', settings_path: SETTINGS });
+  if (!fs.existsSync(s.archive)) fail(`The archive folder ${s.archive} is not reachable. Is the drive plugged in? Nothing was saved anywhere else.`);
+  return s;
+}
+function formatFor(engine) { return /mlx|transformers|vllm|sglang/i.test(engine || '') ? 'safetensors' : 'gguf'; }
+
+// ---------- detect ----------
+function detect() {
+  const ram = gb(os.totalmem());
+  const platform = process.platform;
+  let gpu = null, vram = 0, unified = false;
+  const nv = run('nvidia-smi', ['--query-gpu=name,memory.total', '--format=csv,noheader,nounits']);
+  if (nv) {
+    const rows = nv.split(/\r?\n/).map(l => l.split(',').map(x => x.trim())).filter(r => r.length >= 2 && !isNaN(Number(r[1])));
+    if (rows.length) { gpu = rows.map(r => r[0]).join(' + '); vram = gb(rows.reduce((t, r) => t + Number(r[1]) * 1048576, 0)); }
+  } else if (platform === 'darwin' && os.arch() === 'arm64') {
+    gpu = 'Apple Silicon'; unified = true;
+  } else if (platform === 'win32') {
+    const n = run('powershell', ['-NoProfile', '-Command', "(Get-CimInstance Win32_VideoController).Name -join ' + '"]);
+    if (n) gpu = n;
+  }
+  const engines = {};
+  const tries = [['ollama', 'ollama', ['--version']], ['llama.cpp', 'llama-server', ['--version']], ['lm studio', 'lms', ['version']]];
+  for (const [name, c, a] of tries) {
+    const v = run(c, a);
+    if (v === null) continue;
+    const clean = v.replace(/\x1b\[[0-9;]*[A-Za-z]/g, '');
+    const m = clean.match(/v?\d+\.\d+(?:\.\d+)?(?:[-+.][\w.]+)?/);
+    engines[name] = m ? m[0] : 'installed';
+  }
+  return { platform, ram_gb: ram, gpu, vram_gb: vram, unified_memory: unified, engines };
+}
+
+// ---------- fit ----------
+// fast:    the file fits in graphics memory with 2 GB to spare (shared memory on Apple Silicon: 75% of RAM, 4 GB spare).
+// works:   it fits across graphics memory and RAM, keeping 8 GB of RAM free for everything else. Slower.
+// too big: neither.
+function fit(sizeBytes, s) {
+  const size = sizeBytes / GB;
+  if (s.unified_memory) {
+    if (size + 4 <= s.ram_gb * 0.75) return 'fast';
+    if (size + 6 <= s.ram_gb) return 'works';
+    return 'too big';
+  }
+  if (s.vram_gb > 0 && size + 2 <= s.vram_gb) return 'fast';
+  if (size + 2 <= (s.vram_gb || 0) + Math.max(0, s.ram_gb - 8)) return 'works';
+  return 'too big';
+}
+const FIT_WORDS = { fast: 'runs fully on your graphics card', works: 'runs, partly from system memory, so slower', 'too big': 'too big for this machine', unknown: 'fit unknown' };
+
+// ---------- picks log ----------
+function parsePicks(md) {
+  const sections = []; let cur = null, block = null;
+  for (const raw of md.split(/\r?\n/)) {
+    const line = raw.trim();
+    let m;
+    if ((m = line.match(/^##\s+(\d{4}-\d{2}-\d{2})\s*$/))) { cur = { date: m[1], picks: [] }; sections.push(cur); block = null; continue; }
+    if (/^##\s/.test(line)) { cur = null; block = null; continue; }
+    if (cur && (m = line.match(/^###\s+(pick|small)\s*$/i))) { block = { role: m[1].toLowerCase() }; cur.picks.push(block); continue; }
+    if (/^#/.test(line)) { block = null; continue; }
+    if (cur && block && (m = line.match(/^-\s*([a-z_0-9]+)\s*:\s*(.*)$/))) block[m[1]] = m[2].trim();
+  }
+  const valid = [], rejected = [];
+  for (const s of sections) for (const p of s.picks) {
+    p.date = s.date;
+    const problems = [];
+    if (!REPO_RE.test(p.repo || '')) problems.push('repo');
+    if (p.commit && !/^[0-9a-f]{40}$/.test(p.commit)) problems.push('commit');
+    if (p.sha256 && !/^[0-9a-f]{64}$/.test(p.sha256)) problems.push('sha256');
+    p.aliases = (p.aliases || '').split(',').map(x => x.trim()).filter(Boolean);
+    p.withdrawn = /^withdrawn/i.test(p.status || '');
+    p.size_gb = Number(p.size_gb) || null;
+    if (problems.length) rejected.push({ date: s.date, role: p.role, problems }); else valid.push(p);
+  }
+  valid.sort((a, b) => b.date.localeCompare(a.date) || (a.role === 'pick' ? -1 : 1));
+  return { picks: valid, rejected };
+}
+async function fetchPicks() {
+  try { return parsePicks(await getText(PICKS_URL)); } catch (e) { return { picks: [], rejected: [], error: String(e.message || e) }; }
+}
+function manifestText(s) { try { return fs.readFileSync(path.join(s.archive, 'MANIFEST.md'), 'utf8'); } catch { return ''; } }
+function isKept(s, repo, file) {
+  return manifestText(s).split(/\r?\n/).some(l => l.includes(`| ${repo} |`) && (!file || file === '-' || l.includes(`| ${file} |`)));
+}
+function matchName(name, picks) {
+  const n = norm(name);
+  if (!n) return [];
+  return picks.filter(p => !p.withdrawn && (norm(p.repo) === n || norm(p.repo.split('/')[1]) === n || p.aliases.some(a => norm(a) === n)));
+}
+
+// ---------- Hugging Face ----------
+function makerFor(core) { for (const [re, org] of MAKERS) if (re.test(core)) return org; return null; }
+async function search(name, s) {
+  const tokens = String(name).toLowerCase().split(/[\s_/]+/).filter(Boolean);
+  const variants = tokens.filter(t => VARIANTS.includes(t));
+  const core = tokens.filter(t => !VARIANTS.includes(t));
+  const coreN = norm(core.join(''));
+  if (!coreN) return [];
+  const queries = [...new Set([String(name), core.join('-'), core.join(''), core.join(' '), core[0], ...variants].filter(q => q && q.length > 1))];
+  const gguf = s && s.format === 'gguf';
+  const seen = new Map();
+  for (const q of queries) {
+    const url = `${HF}/api/models?search=${encodeURIComponent(q)}&sort=downloads&direction=-1&limit=100${gguf ? '&filter=gguf' : ''}`;
+    try { for (const r of await getJSON(url)) if (!seen.has(r.id)) seen.set(r.id, r); } catch { /* try the next query */ }
+  }
+  const maker = makerFor(coreN);
+  return [...seen.values()].filter(r => {
+    const nm = norm(r.id.split('/')[1]);
+    return nm.includes(coreN) && variants.every(v => r.id.toLowerCase().includes(v));
+  }).map(r => {
+    const owner = r.id.split('/')[0];
+    const name = r.id.split('/')[1].toLowerCase();
+    const extra = VARIANTS.filter(v => !variants.includes(v) && v !== 'instruct' && name.includes(v)).length;
+    let tier = 3;
+    if (maker && owner.toLowerCase() === maker.toLowerCase()) tier = 1;
+    else if (CONVERTERS.includes(owner)) tier = 2 + CONVERTERS.indexOf(owner) / 10;
+    const exact = norm(name).replace(/gguf$/, '').replace(/instruct$/, '') === coreN ? 0 : 1;
+    return { id: r.id, owner, downloads: r.downloads || 0, last_modified: r.lastModified || null, tier, extra, exact };
+  }).sort((a, b) => a.extra - b.extra || a.exact - b.exact || a.tier - b.tier || b.downloads - a.downloads);
+}
+function isModelFile(p, format) {
+  const b = path.basename(p).toLowerCase();
+  if (format === 'gguf') return b.endsWith('.gguf') && !/^mmproj|^mtp-|draft|imatrix/.test(b);
+  return b.endsWith('.safetensors');
+}
+function groupFiles(files, format) {
+  if (format !== 'gguf') {
+    const shards = files.filter(f => isModelFile(f.path, format) && !f.path.includes('/'));
+    if (!shards.length) return [];
+    const extras = files.filter(f => /\.(json|txt|model|jinja|tiktoken)$/i.test(f.path) && !f.path.includes('/'));
+    const all = [...shards, ...extras];
+    return [{ name: 'full model (safetensors)', files: all, size: all.reduce((t, f) => t + f.size, 0), quant: 'FULL' }];
+  }
+  const groups = new Map();
+  for (const f of files.filter(f => isModelFile(f.path, 'gguf'))) {
+    const key = f.path.replace(/-\d{5}-of-\d{5}\.gguf$/i, '.gguf');
+    if (!groups.has(key)) groups.set(key, { name: key, files: [], size: 0 });
+    const g = groups.get(key); g.files.push(f); g.size += f.size;
+  }
+  for (const g of groups.values()) {
+    const m = path.basename(g.name).match(/(IQ\d_[A-Z0-9]+(?:_[A-Z0-9]+)?|Q\d_K(?:_[SMLX]+)?|Q\d_\d|BF16|F16|F32)/i);
+    g.quant = m ? m[1].toUpperCase() : 'UNKNOWN';
+  }
+  return [...groups.values()].sort((a, b) => a.size - b.size);
+}
+function pickFile(groups, s, wanted) {
+  if (wanted) {
+    const g = groups.find(x => x.name === wanted || path.basename(x.name) === wanted || x.files.some(f => f.path === wanted));
+    if (g) return { g, why: 'the file you named' };
+  }
+  const sane = groups.filter(g => !/^(F32|F16|BF16)$/.test(g.quant));
+  const pool = sane.length ? sane : groups;
+  // 1- and 2-bit files are noticeably weaker: use them only when nothing better runs at all.
+  const weak = g => /^(IQ1|IQ2|Q2)/.test(g.quant);
+  const strong = pool.filter(g => !weak(g));
+  const fast = strong.filter(g => fit(g.size, s) === 'fast');
+  if (fast.length) return { g: fast[fast.length - 1], why: 'the largest file that runs fully on your graphics card' };
+  const works = strong.filter(g => fit(g.size, s) === 'works');
+  const q4 = works.find(g => g.quant === 'Q4_K_M');
+  if (q4) return { g: q4, why: 'nothing fits your graphics card alone, and Q4_K_M is the usual best balance' };
+  const upToQ4 = works.filter(g => !/^Q[5-8]/.test(g.quant));
+  if (upToQ4.length) return { g: upToQ4[upToQ4.length - 1], why: 'the largest file that runs on this machine' };
+  if (works.length) return { g: works[0], why: 'the smallest file that runs on this machine' };
+  const weakFit = pool.filter(g => weak(g) && fit(g.size, s) !== 'too big');
+  if (weakFit.length) return { g: weakFit[weakFit.length - 1], why: 'the only kind of file that runs on this machine, a 1- or 2-bit one, which is noticeably weaker than the full model' };
+  return { g: null, why: 'no file of this model fits this machine' };
+}
+function licenseOf(info) {
+  const t = (info.tags || []).find(x => x.startsWith('license:'));
+  return (info.cardData && info.cardData.license) || (t ? t.slice(8) : 'unknown');
+}
+function treeFiles(tree) {
+  return tree.filter(t => t.type === 'file').map(t => ({ path: t.path, size: (t.lfs && t.lfs.size) || t.size || 0, sha256: t.lfs ? t.lfs.oid : null }));
+}
+
+// ---------- background jobs ----------
+function jobPath(dest) { return path.join(dest, '.keep-job.json'); }
+function findJob(destOpt) {
+  if (destOpt && destOpt !== true) return jobPath(String(destOpt));
+  const last = readJSON(path.join(SETTINGS_DIR, 'last-job.json'));
+  return last ? last.job : null;
+}
+function startWorker(job) {
+  writeJSON(jobPath(job.dest), job);
+  writeJSON(path.join(SETTINGS_DIR, 'last-job.json'), { job: jobPath(job.dest) });
+  const log = fs.openSync(path.join(os.tmpdir(), 'keep-job.log'), 'a');
+  const child = spawn(process.execPath, [SELF, '_worker', jobPath(job.dest)], { detached: true, stdio: ['ignore', log, log], windowsHide: true, env: process.env });
+  child.unref();
+  return child.pid;
+}
+function alive(pid) { if (!pid) return false; try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } }
+async function sha256File(file, onBytes) {
+  const h = crypto.createHash('sha256');
+  for await (const c of fs.createReadStream(file, { highWaterMark: 4 << 20 })) { h.update(c); onBytes(c.length); }
+  return h.digest('hex');
+}
+async function downloadOne(job, f, tick) {
+  const final = path.join(job.dest, f.path);
+  const part = `${final}.part`;
+  fs.mkdirSync(path.dirname(final), { recursive: true });
+  if (fs.existsSync(final) && fs.statSync(final).size === f.size) return;
+  for (let attempt = 1; attempt <= 6; attempt++) {
+    const have = fs.existsSync(part) ? fs.statSync(part).size : 0;
+    if (have === f.size) break;
+    try {
+      const url = `${HF}/${job.repo}/resolve/${job.revision}/${f.path.split('/').map(encodeURIComponent).join('/')}`;
+      const r = await fetch(url, { headers: { ...headers(), ...(have ? { Range: `bytes=${have}-` } : {}) } });
+      if (r.status === 401 || r.status === 403) throw Object.assign(new Error('this model is gated or private. Accept its terms on Hugging Face first'), { fatal: true });
+      if (!(r.status === 200 || r.status === 206)) throw new Error(`HTTP ${r.status}`);
+      const append = r.status === 206 && have > 0;
+      if (!append && have) job.progress.done -= have;
+      const ws = fs.createWriteStream(part, { flags: append ? 'a' : 'w' });
+      await pipeline(Readable.fromWeb(r.body), async function* (src) { for await (const c of src) { job.progress.done += c.length; tick(); yield c; } }, ws);
+      if (fs.statSync(part).size === f.size) break;
+      throw new Error('the download ended early');
+    } catch (e) {
+      if (e.fatal || attempt === 6) throw e;
+      job.note = `retrying after: ${e.message}`; tick(true);
+      await new Promise(res => setTimeout(res, Math.min(60000, 2000 * 2 ** attempt)));
+    }
+  }
+  fs.renameSync(part, final);
+}
+async function worker(jobFile) {
+  const job = readJSON(jobFile);
+  let last = 0; const samples = [];
+  const tick = (force) => {
+    const now = Date.now();
+    if (!force && now - last < 1000) return;
+    last = now;
+    samples.push([now, job.progress.done]);
+    while (samples.length > 2 && now - samples[0][0] > 30000) samples.shift();
+    const [t0, d0] = samples[0];
+    job.progress.speed = now > t0 ? Math.max(0, (job.progress.done - d0) / ((now - t0) / 1000)) : 0;
+    if (job.progress.done > (job.progress.high || 0)) { job.progress.high = job.progress.done; job.progress.moved_at = now; }
+    job.updated_at = now;
+    writeJSON(jobFile, job);
+  };
+  try {
+    job.pid = process.pid; job.state = job.kind === 'copy' ? 'copying' : 'downloading';
+    job.progress = { done: 0, total: job.progress.total, moved_at: Date.now() };
+    if (job.kind === 'download') {
+      for (const f of job.files) {
+        const final = path.join(job.dest, f.path);
+        job.progress.done += fs.existsSync(final) ? fs.statSync(final).size : (fs.existsSync(`${final}.part`) ? fs.statSync(`${final}.part`).size : 0);
+      }
+      tick(true);
+      for (const f of job.files) { job.current = f.path; await downloadOne(job, f, tick); }
+      for (const x of job.extras || []) {
+        try { const r = await fetch(`${HF}/${job.repo}/resolve/${job.revision}/${x}`, { headers: headers() }); if (r.ok) fs.writeFileSync(path.join(job.dest, x), Buffer.from(await r.arrayBuffer())); } catch { /* optional file */ }
+      }
+    } else {
+      tick(true);
+      for (const f of job.files) {
+        job.current = f.path;
+        const dst = path.join(job.dest, f.path);
+        fs.mkdirSync(path.dirname(dst), { recursive: true });
+        await pipeline(fs.createReadStream(path.join(job.src, f.path), { highWaterMark: 4 << 20 }), async function* (src) { for await (const c of src) { job.progress.done += c.length; tick(); yield c; } }, fs.createWriteStream(dst));
+      }
+      for (const x of job.extras || []) { try { fs.copyFileSync(path.join(job.src, x), path.join(job.dest, x)); } catch { /* optional file */ } }
+    }
+    job.state = 'checking'; job.progress = { done: 0, total: job.progress.total, moved_at: Date.now() }; samples.length = 0; tick(true);
+    const sums = [], problems = [];
+    for (const f of job.files) {
+      job.current = f.path;
+      const got = await sha256File(path.join(job.dest, f.path), n => { job.progress.done += n; tick(); });
+      sums.push(`${got}  ${f.path}`);
+      const expect = [f.sha256, f.sha256_log].filter(Boolean);
+      if (expect.some(e => e !== got)) problems.push({ file: f.path, expected: expect, got });
+    }
+    if (job.kind === 'download') fs.writeFileSync(path.join(job.dest, 'checksums.txt'), sums.join('\n') + '\n');
+    job.problems = problems; job.state = problems.length ? 'mismatch' : 'done'; job.finished_at = Date.now(); tick(true);
+  } catch (e) {
+    job.state = 'failed'; job.error = String(e.message || e); tick(true);
+  }
+}
+async function versionCheck() {
+  try {
+    const pkg = JSON.parse(await getText(VERSION_URL));
+    const newer = cmpVer(pkg.version, VERSION) > 0;
+    return { installed: VERSION, published: pkg.version, newer, say: newer ? 'A newer version of The Keep is out. Run `pi update --extensions` to get it.' : '' };
+  } catch { return { installed: VERSION, published: null, newer: false, say: '' }; }
+}
+
+// ---------- commands ----------
+const commands = {
+  async detect() {
+    const d = detect();
+    const say = `${memLabel(d.ram_gb)} RAM, ${d.gpu || 'no graphics card found'}${d.vram_gb ? ` with ${memLabel(d.vram_gb)}` : ''}${d.unified_memory ? ' (shared memory)' : ''}. Engines found: ${Object.entries(d.engines).map(([k, v]) => v === 'installed' ? k : `${k} ${v}`).join(', ') || 'none'}.`;
+    out({ ok: true, ...d, say });
+  },
+  async settings({ opt }) {
+    const s = loadSettings();
+    if (!s) fail('No settings yet. Run setup first.', { need: 'setup', settings_path: SETTINGS });
+    const sets = opt.set === undefined ? [] : [].concat(opt.set);
+    for (const kv of sets) {
+      const i = String(kv).indexOf('=');
+      if (i < 1) fail(`Cannot read --set ${kv}. Use key=value.`);
+      const k = kv.slice(0, i); let v = kv.slice(i + 1);
+      if (k === 'second_copy' && v === 'none') v = null;
+      else if (k === 'archive' || k === 'second_copy') v = path.resolve(v);
+      s[k] = /^(ram_gb|vram_gb)$/.test(k) ? fromMarketed(v) : (k === 'unified_memory' ? v === 'true' : v);
+      if (k === 'engine') s.format = formatFor(v);
+    }
+    if (sets.length) { s.updated = today(); writeJSON(SETTINGS, s); }
+    out({ ok: true, settings_path: SETTINGS, settings: s, say: `Settings in ${SETTINGS}: archive ${s.archive}, second copy ${s.second_copy || 'none'}, engine ${s.engine} (${s.format} files), ${memLabel(s.ram_gb)} RAM${s.vram_gb ? `, ${memLabel(s.vram_gb)} graphics memory` : ''}.` });
+  },
+  async setup({ opt }) {
+    if (!opt.archive || !opt.second || !opt.engine) fail('setup needs --archive DIR --second DIR|none --engine NAME. Ask the user for whichever is missing.');
+    const d = detect();
+    const s = {
+      archive: path.resolve(String(opt.archive)), second_copy: opt.second === 'none' ? null : path.resolve(String(opt.second)),
+      engine: String(opt.engine), format: formatFor(String(opt.engine)),
+      ram_gb: opt.ram ? fromMarketed(opt.ram) : d.ram_gb, gpu: opt.gpu ? String(opt.gpu) : d.gpu, vram_gb: opt.vram ? fromMarketed(opt.vram) : d.vram_gb,
+      unified_memory: d.unified_memory, updated: today(),
+    };
+    fs.mkdirSync(s.archive, { recursive: true });
+    writeJSON(SETTINGS, s);
+    const warn = s.second_copy ? '' : ' With no second copy, your archive is a single copy, not a backup.';
+    out({ ok: true, settings_path: SETTINGS, settings: s, say: `Saved settings to ${SETTINGS}. Archive: ${s.archive}. Second copy: ${s.second_copy || 'none'}. Engine: ${s.engine}. Memory: ${memLabel(s.ram_gb)} RAM${s.vram_gb ? `, ${memLabel(s.vram_gb)} on ${s.gpu}` : ''}.${warn}` });
+  },
+  async picks() {
+    const s = needSettings();
+    const { picks, rejected, error } = await fetchPicks();
+    const v = await versionCheck();
+    if (error) return out({ ok: false, error, update: v, say: `Could not reach the picks log (${error}).` });
+    const active = picks.filter(p => !p.withdrawn);
+    const newest = active.length ? active[0].date : null;
+    const enrich = p => ({ ...p, fit: p.size_gb ? fit(p.size_gb * GB, s) : 'unknown', kept: isKept(s, p.repo, p.file) });
+    const latest = active.filter(p => p.date === newest).map(enrich);
+    const older = active.filter(p => p.date !== newest).map(enrich).filter(p => !p.kept);
+    const withdrawnKept = picks.filter(p => p.withdrawn && isKept(s, p.repo, p.file)).map(p => ({ repo: p.repo, file: p.file, status: p.status }));
+    const say = newest
+      ? `Latest picks, ${newest}: ` + latest.map(p => `${p.role === 'pick' ? 'main pick' : 'small-machine pick'} ${p.repo} (${p.file}, ${p.size_gb} GB, ${FIT_WORDS[p.fit]}${p.kept ? ', already kept' : ''})`).join('; ') + '.'
+      : 'The picks log has no active picks right now.';
+    out({ ok: true, latest_date: newest, latest, older_not_kept: older, withdrawn_you_kept: withdrawnKept, rejected_entries: rejected, update: v, say });
+  },
+  async match({ pos }) {
+    const { picks, error } = await fetchPicks();
+    const m = matchName(pos.join(' '), picks);
+    out({ ok: true, matches: m, log_error: error || null, say: m.length ? `That is the ${m[0].date} ${m[0].role === 'pick' ? 'main pick' : 'small-machine pick'}: ${m[0].repo}, file ${m[0].file}.` : 'That is not one of the newsletter picks.' });
+  },
+  async search({ pos }) {
+    const s = loadSettings() || { format: 'gguf' };
+    const name = pos.join(' ');
+    const c = await search(name, s);
+    if (!c.length) return out({ ok: false, results: [], say: `Nothing on Hugging Face clearly matches "${name}". Ask the user for a link or the exact repo name.` });
+    const top = c.slice(0, 3);
+    out({ ok: true, results: top, say: `Best match: ${top[0].id} (${top[0].downloads.toLocaleString('en-US')} downloads).` + (top.length > 1 ? ` Alternatives: ${top.slice(1).map(x => x.id).join(', ')}.` : '') });
+  },
+  async choose({ pos, opt }) {
+    const s = needSettings();
+    const repo = pos[0];
+    if (!REPO_RE.test(repo || '')) fail('choose needs a Hugging Face repo id like owner/name.');
+    let info;
+    try { info = await getJSON(`${HF}/api/models/${repo}`); } catch (e) { fail(e.status === 404 || e.status === 401 ? `${repo} does not exist on Hugging Face, or it is private.` : `Could not reach Hugging Face: ${e.message}`); }
+    const { picks } = await fetchPicks();
+    const logPick = picks.find(p => p.repo === repo && !p.withdrawn);
+    const revision = opt.revision || (logPick && logPick.commit) || info.sha;
+    let tree;
+    try { tree = await getJSON(`${HF}/api/models/${repo}/tree/${revision}?recursive=true`); } catch (e) { fail(`Could not list the files of ${repo} at ${revision.slice(0, 8)}: ${e.message}. The published version may have been removed.`); }
+    const files = treeFiles(tree);
+    let groups = groupFiles(files, s.format);
+    let format = s.format;
+    if (!groups.length && s.format === 'gguf') { groups = groupFiles(files, 'safetensors'); format = 'safetensors'; }
+    if (!groups.length) fail(`${repo} has no model files this tool knows how to keep.`);
+    let wanted = opt.file && opt.file !== true ? String(opt.file) : null; let why = null;
+    if (!wanted && logPick && logPick.file && logPick.file !== '-') {
+      const g = groups.find(x => x.name === logPick.file);
+      if (g && fit(g.size, s) !== 'too big') { wanted = logPick.file; why = `the newsletter's recommended file (${logPick.date} pick)`; }
+    }
+    const choice = pickFile(groups, s, wanted);
+    const license = licenseOf(info);
+    const gated = !!info.gated && info.gated !== 'false';
+    const all = groups.map(g => ({ file: g.name, quant: g.quant, size_gb: gb(g.size), fit: fit(g.size, s) }));
+    if (!choice.g) return out({ ok: false, repo, files: all, say: `None of ${repo}'s files fit this machine (${memLabel(s.ram_gb)} RAM${s.vram_gb ? `, ${memLabel(s.vram_gb)} graphics memory` : ''}).` });
+    const g = choice.g;
+    const dest = path.join(s.archive, repo.split('/')[1]);
+    const free = freeBytes(s.archive);
+    const enough = free === null || free > g.size + GB;
+    const permissive = PERMISSIVE.test(license);
+    const licenseNote = permissive ? '' : ` Note: this model comes with its own license (${license}). Respecting it is up to you: ${HF}/${repo}`;
+    const fromLog = !!(logPick && logPick.file === g.name);
+    const warnFormat = format !== s.format ? ` This repo has no ${s.format} files, only full-precision ones, which ${s.engine} may not load directly.` : '';
+    out({
+      ok: true, repo, revision, pinned_by_newsletter: !!(logPick && logPick.commit === revision), latest_revision: info.sha, gated, license, permissive,
+      choice: { file: g.name, parts: g.files.map(f => f.path), quant: g.quant, size_gb: gb(g.size), fit: fit(g.size, s), why: why || choice.why, sha256_from_log: fromLog ? logPick.sha256 || null : null },
+      dest, free_gb: free === null ? null : gb(free), enough_space: enough, files: all,
+      say: `${repo}: ${g.name} (${fmtGB(g.size)} GB, ${FIT_WORDS[fit(g.size, s)]}), chosen as ${why || choice.why}. Destination: ${dest}.`
+        + (enough ? '' : ` Not enough free space: ${gb(free)} GB free, ${fmtGB(g.size + GB)} GB needed.`)
+        + (gated ? ' This model is gated: accept its terms on Hugging Face in your browser first.' : '') + warnFormat + licenseNote,
+    });
+  },
+  async check({ pos, opt }) {
+    const s = needSettings();
+    const repo = pos[0]; const file = opt.file && opt.file !== true ? String(opt.file) : null;
+    const kept = isKept(s, repo, file);
+    const [owner, name] = String(repo || '/').split('/');
+    const spots = [
+      path.join(HOME, '.cache', 'huggingface', 'hub', `models--${owner}--${name}`),
+      path.join(HOME, '.lmstudio', 'models', owner, name), path.join(HOME, '.cache', 'lm-studio', 'models', owner, name),
+      path.join(HOME, '.ollama', 'models', 'manifests', 'hf.co', owner, name),
+    ].filter(p => fs.existsSync(p));
+    out({ ok: true, kept, elsewhere: spots, say: kept ? `${repo} is already in your archive.` : spots.length ? `Not in your archive yet, but a copy exists at ${spots.join(', ')}.` : `${repo} is not in your archive yet.` });
+  },
+  async download({ pos, opt }) {
+    const s = needSettings();
+    const repo = pos[0];
+    if (!REPO_RE.test(repo || '')) fail('download needs a Hugging Face repo id.');
+    if (!opt.file || opt.file === true || !opt.revision || opt.revision === true) fail('download needs --file and --revision. Run choose first and use its values.');
+    let tree;
+    try { tree = await getJSON(`${HF}/api/models/${repo}/tree/${opt.revision}?recursive=true`); } catch (e) { fail(`Could not list ${repo} at that revision: ${e.message}`); }
+    const all = treeFiles(tree);
+    const want = String(opt.file);
+    const parts = want === 'full model (safetensors)'
+      ? groupFiles(all, 'safetensors')[0]?.files || []
+      : all.filter(t => t.path === want || t.path.replace(/-\d{5}-of-\d{5}\.gguf$/i, '.gguf') === want);
+    if (!parts.length) fail(`${want} is not in ${repo} at that revision.`);
+    const files = parts.map(f => ({ ...f, sha256_log: null }));
+    if (opt.sha256 && opt.sha256 !== true && files.length === 1) files[0].sha256_log = String(opt.sha256).toLowerCase();
+    const dest = path.join(s.archive, repo.split('/')[1]);
+    const total = files.reduce((t, f) => t + f.size, 0);
+    const prior = readJSON(jobPath(dest));
+    if (prior && alive(prior.pid) && /downloading|checking|copying|starting/.test(prior.state)) return out({ ok: true, already_running: true, dest, say: `A job for ${repo} is already running. Follow it with status.` });
+    const free = freeBytes(s.archive);
+    const have = files.reduce((t, f) => { const p = path.join(dest, f.path); return t + (fs.existsSync(p) ? f.size : (fs.existsSync(`${p}.part`) ? fs.statSync(`${p}.part`).size : 0)); }, 0);
+    if (free !== null && free < total - have + GB) fail(`Not enough free space in ${s.archive}: ${gb(free)} GB free, ${fmtGB(total - have + GB)} GB needed.`);
+    const extras = all.map(t => t.path).filter(p => /^(LICENSE(\.[a-z]+)?|README\.md|NOTICE)$/i.test(p));
+    const job = { kind: 'download', repo, revision: String(opt.revision), dest, files, extras, progress: { done: 0, total }, state: 'starting', started_at: Date.now(), date: today() };
+    fs.mkdirSync(dest, { recursive: true });
+    const pid = startWorker(job);
+    out({ ok: true, dest, pid, total_gb: gb(total), resumed_gb: gb(have), say: `${have ? 'Resumed' : 'Started'} downloading ${want} (${fmtGB(total)} GB) to ${dest}. It runs in the background; follow it with status.` });
+  },
+  async status({ opt }) {
+    const jf = findJob(opt.dest); const job = jf ? readJSON(jf) : null;
+    if (!job) return out({ ok: false, say: 'No download or copy has been started.' });
+    const p = job.progress || { done: 0, total: 0 };
+    const pct = p.total ? Math.floor(p.done * 100 / p.total) : 0;
+    const label = path.basename(job.current || (job.files[0] && job.files[0].path) || job.repo);
+    const verb = { starting: 'Starting', downloading: 'Downloading', copying: 'Copying', checking: 'Checking' }[job.state];
+    const running = alive(job.pid);
+    let say;
+    if (verb) {
+      say = `${verb} ${label}: ${fmtGB(p.done)} of ${fmtGB(p.total)} GB (${pct}%)`;
+      if (p.speed > 0) say += `, ${Math.round(p.speed / 1e6)} MB/s, ${fmtLeft((p.total - p.done) / p.speed)} left`;
+      const idle = Date.now() - (p.moved_at || job.updated_at || job.started_at);
+      if (!running && job.state !== 'starting') say += `. The job has stopped. Run the same ${job.kind} command again to resume.`;
+      else if (idle > 300000) say += `. No progress for ${Math.round(idle / 60000)} min, so it looks stalled.${job.note ? ` Last note: ${job.note}.` : ''}`;
+    } else if (job.state === 'done') {
+      say = job.kind === 'copy'
+        ? `Second copy done and checked: every file matches. ${job.dest}`
+        : `Download done and checked: the SHA-256 matches Hugging Face${job.files.some(f => f.sha256_log) ? ' and the newsletter\'s published checksum' : ''}. Saved in ${job.dest}.`;
+    } else if (job.state === 'mismatch') {
+      say = `STOP: ${job.problems.map(x => x.file).join(', ')} does not match the expected checksum. Do not use it. Please report it at ${ISSUES}`;
+    } else if (job.state === 'failed') say = `The ${job.kind} failed: ${job.error}. Run the same command again to resume.`;
+    else say = `Job state: ${job.state}.`;
+    out({ ok: !['mismatch', 'failed'].includes(job.state), state: job.state, kind: job.kind, running, percent: pct, done_gb: gb(p.done), total_gb: gb(p.total), dest: job.dest, say });
+  },
+  async copy({ opt }) {
+    const s = needSettings();
+    if (!s.second_copy) return out({ ok: false, say: 'No second-copy folder is set, so your archive is a single copy, not a backup. Set one with: settings --set second_copy=<folder>' });
+    const jf = findJob(opt.dest); let dl = jf ? readJSON(jf) : null;
+    if (dl && dl.kind === 'copy') dl = readJSON(jobPath(dl.src));
+    if (!dl || dl.kind !== 'download' || dl.state !== 'done') fail('Copy needs a finished, checked download first.');
+    const dest = path.join(s.second_copy, path.basename(dl.dest));
+    const files = dl.files.map(f => ({ ...f }));
+    const total = files.reduce((t, f) => t + f.size, 0);
+    const free = freeBytes(s.second_copy);
+    if (free !== null && free < total + GB) fail(`Not enough space for the second copy: ${gb(free)} GB free, ${fmtGB(total + GB)} GB needed.`);
+    fs.mkdirSync(dest, { recursive: true });
+    const job = { kind: 'copy', repo: dl.repo, revision: dl.revision, src: dl.dest, dest, files, extras: [...(dl.extras || []), 'checksums.txt', 'DOWNLOADED.txt'], progress: { done: 0, total }, state: 'starting', started_at: Date.now(), date: dl.date };
+    startWorker(job);
+    out({ ok: true, dest, say: `Copying ${fmtGB(total)} GB to ${dest} in the background, then checking every file. Follow it with status.` });
+  },
+  async record({ opt }) {
+    const s = needSettings();
+    const jf = findJob(opt.dest); let job = jf ? readJSON(jf) : null;
+    if (job && job.kind === 'copy') job = readJSON(jobPath(job.src));
+    if (!job || job.kind !== 'download' || job.state !== 'done') fail('record needs a finished, checked download.');
+    let info = {};
+    try { info = await getJSON(`${HF}/api/models/${job.repo}`); } catch { /* offline is fine */ }
+    const license = licenseOf(info);
+    const d = detect();
+    const engine = Object.entries(d.engines).map(([k, v]) => `${k} ${v}`).join('; ') || s.engine;
+    const size = job.files.reduce((t, f) => t + f.size, 0);
+    const file = job.files.length === 1 ? job.files[0].path : job.files.map(f => f.path).join(', ');
+    const secondDir = s.second_copy ? path.join(s.second_copy, path.basename(job.dest)) : null;
+    const copyJob = secondDir ? readJSON(jobPath(secondDir)) : null;
+    const second = copyJob && copyJob.state === 'done' ? secondDir : 'none';
+    const note = `Repository: ${job.repo}\nFile: ${file}\nCommit: ${job.revision}\nLicense: ${license}\nDownloaded: ${job.date}\nKept with: The Keep ${VERSION}, https://github.com/Daeliel/the-keep\n`;
+    fs.writeFileSync(path.join(job.dest, 'DOWNLOADED.txt'), note);
+    if (second !== 'none') { try { fs.writeFileSync(path.join(second, 'DOWNLOADED.txt'), note); } catch { /* best effort */ } }
+    const mf = path.join(s.archive, 'MANIFEST.md');
+    if (!fs.existsSync(mf)) fs.writeFileSync(mf, '# My AI archive\n\nKept with The Keep: https://github.com/Daeliel/the-keep\n\n| Model | Repository | File | Commit | License | Kept on | Size GB | Engine | Second copy |\n|---|---|---|---|---|---|---|---|---|\n');
+    const already = isKept(s, job.repo, file);
+    if (!already) fs.appendFileSync(mf, `| ${path.basename(job.dest)} | ${job.repo} | ${file} | ${job.revision} | ${license} | ${job.date} | ${fmtGB(size)} | ${engine} | ${second} |\n`);
+    const refresh = addMonths(today(), 3);
+    out({ ok: true, manifest: mf, next_refresh: refresh, say: `Recorded in ${mf}. Kept: ${job.repo}, ${file} (${fmtGB(size)} GB), commit ${job.revision.slice(0, 8)}, license ${license}. Second copy: ${second}.${second === 'none' ? ' This archive is a single copy, not yet a backup.' : ''} Next refresh: ${refresh}.` });
+  },
+  async version() { out({ ok: true, ...(await versionCheck()) }); },
+  async _worker({ pos }) { await worker(pos[0]); },
+};
+
+const [cmd, ...rest] = process.argv.slice(2);
+const handler = commands[cmd];
+if (!handler) fail('Unknown command. Commands: detect, settings, setup, picks, match, search, choose, check, download, status, copy, record, version.');
+handler(parseArgs(rest)).catch(e => fail(`Unexpected error: ${e.message || e}`));

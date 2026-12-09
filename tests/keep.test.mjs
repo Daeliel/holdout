@@ -1,0 +1,261 @@
+// Tests for skills/models/keep/scripts/keep.mjs against a fake Hugging Face.
+// Run: node tests/keep.test.mjs
+import http from 'node:http';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { execFile } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const KEEP = path.join(ROOT, 'skills', 'models', 'keep', 'scripts', 'keep.mjs');
+const GB = 1e9, MB = 1e6;
+
+// ---------- fake content ----------
+function bytes(seed, size) {
+  const out = Buffer.alloc(size); let off = 0, i = 0;
+  while (off < size) { const h = crypto.createHash('sha256').update(`${seed}:${i++}`).digest(); h.copy(out, off); off += h.length; }
+  return out;
+}
+const real = {};
+function realFile(name, size) { real[name] = bytes(name, size); return { path: name, size, sha: crypto.createHash('sha256').update(real[name]).digest('hex') }; }
+function fakeFile(name, size) { return { path: name, size, sha: crypto.createHash('sha256').update(name).digest('hex') }; }
+
+const SHA = { q06: 'a'.repeat(40), q4b: 'b'.repeat(40), dealign: 'c'.repeat(40), copy: 'd'.repeat(40), split: 'e'.repeat(40), gated: 'f'.repeat(40), sf: '1'.repeat(40) };
+const repos = {
+  'Qwen/Qwen3-0.6B-GGUF': { sha: SHA.q06, downloads: 500, license: 'apache-2.0', files: [realFile('Qwen3-0.6B-Q4_K_M.gguf', 24 * MB), realFile('Qwen3-0.6B-Q8_0.gguf', 40 * MB), realFile('LICENSE', 2000), realFile('README.md', 3000)] },
+  'Qwen/Qwen3-4B-GGUF': { sha: SHA.q4b, downloads: 1000, license: 'apache-2.0', files: [fakeFile('Qwen3-4B-Q4_K_M.gguf', 2.5 * GB), fakeFile('Qwen3-4B-Q8_0.gguf', 4.3 * GB), fakeFile('Qwen3-4B-BF16.gguf', 8.1 * GB)] },
+  'test/Plain-4B-GGUF': { sha: SHA.copy, downloads: 1, license: 'apache-2.0', files: [fakeFile('Plain-4B-Q4_K_M.gguf', 2.5 * GB), fakeFile('Plain-4B-Q8_0.gguf', 4.3 * GB), fakeFile('Plain-4B-BF16.gguf', 8.1 * GB)] },
+  'bartowski/Qwen_Qwen3-4B-GGUF': { sha: SHA.q4b, downloads: 5000, license: 'apache-2.0', files: [fakeFile('Qwen_Qwen3-4B-Q4_K_M.gguf', 2.5 * GB)] },
+  'someone/Qwen3-4B-abliterated-GGUF': { sha: SHA.q4b, downloads: 9000, license: 'apache-2.0', files: [fakeFile('x-Q4_K_M.gguf', 2.5 * GB)] },
+  'Qwen/Qwen3-14B-GGUF': { sha: SHA.q4b, downloads: 8000, license: 'apache-2.0', files: [fakeFile('Qwen3-14B-Q4_K_M.gguf', 9 * GB)] },
+  'dealignai/Qwen4-35B-A3B-UNCENSORED-GGUF': { sha: SHA.dealign, downloads: 300, license: 'other', files: [fakeFile('Qwen4-35B-A3B-IQ2_XXS.gguf', 22.4 * GB), fakeFile('Qwen4-35B-A3B-Q4_K_M.gguf', 37.4 * GB), fakeFile('Qwen4-35B-A3B-Q6_K.gguf', 51.3 * GB), fakeFile('Qwen4-35B-A3B-Q8_0.gguf', 59.4 * GB), fakeFile('mmproj-Qwen4-35B-A3B-BF16.gguf', 0.9 * GB), fakeFile('mtp-Qwen4-35B-A3B-Q8_0.gguf', 2 * GB)] },
+  'test/Qwen4-copy-GGUF': { sha: SHA.copy, downloads: 10, license: 'apache-2.0', files: [fakeFile('Qwen4-35B-A3B-IQ2_XXS.gguf', 22.4 * GB), fakeFile('Qwen4-35B-A3B-Q4_K_M.gguf', 37.4 * GB), fakeFile('Qwen4-35B-A3B-Q8_0.gguf', 59.4 * GB)] },
+  'unsloth/Big-GGUF': { sha: SHA.split, downloads: 10, license: 'mit', files: [fakeFile('Q4_K_M/Big-Q4_K_M-00001-of-00002.gguf', 30 * GB), fakeFile('Q4_K_M/Big-Q4_K_M-00002-of-00002.gguf', 20 * GB)] },
+  'meta-llama/Gated-GGUF': { sha: SHA.gated, downloads: 10, license: 'llama3', gated: 'auto', files: [realFile('Gated-Q4_K_M.gguf', 1 * MB)] },
+  'Qwen/Qwen3-0.6B': { sha: SHA.sf, downloads: 10, license: 'apache-2.0', tags: [], files: [realFile('model.safetensors', 5 * MB), realFile('config.json', 500)] },
+};
+const picksMd = `# Model picks
+
+## 2026-12-09
+
+### pick
+
+- repo: dealignai/Qwen4-35B-A3B-UNCENSORED-GGUF
+- file: Qwen4-35B-A3B-Q4_K_M.gguf
+- commit: ${SHA.dealign}
+- sha256: ${repos['dealignai/Qwen4-35B-A3B-UNCENSORED-GGUF'].files[1].sha}
+- size_gb: 37.4
+- aliases: qwen4, qwen 4, qwen4 uncensored
+- license: custom
+- status: active
+
+### small
+
+- repo: Qwen/Qwen3-0.6B-GGUF
+- file: Qwen3-0.6B-Q8_0.gguf
+- commit: ${SHA.q06}
+- sha256: ${repos['Qwen/Qwen3-0.6B-GGUF'].files[1].sha}
+- size_gb: 0.04
+- aliases: qwen3 0.6b, tiny qwen
+- status: active
+
+## 2026-11-01
+
+### pick
+
+- repo: Qwen/Qwen3-14B-GGUF
+- file: Qwen3-14B-Q4_K_M.gguf
+- size_gb: 9
+- status: withdrawn: superseded
+- aliases: qwen3 14b
+
+### small
+
+- repo: http://evil.example/x
+- file: x.gguf
+- status: active
+
+## 2026-10-01
+
+### pick
+
+- repo: Qwen/Qwen3-4B-GGUF
+- file: Qwen3-4B-Q4_K_M.gguf
+- size_gb: 2.5
+- status: active
+`;
+let flakyServed = false;
+const server = http.createServer((req, res) => {
+  const u = new URL(req.url, 'http://x');
+  const send = (code, body, type = 'application/json') => { res.writeHead(code, { 'content-type': type }); res.end(typeof body === 'string' ? body : JSON.stringify(body)); };
+  if (u.pathname === '/picks.md') return send(200, picksMd, 'text/plain');
+  if (u.pathname === '/package.json') return send(200, { version: '9.9.9' });
+  if (u.pathname === '/api/models') {
+    const q = (u.searchParams.get('search') || '').toLowerCase(); const gg = u.searchParams.get('filter') === 'gguf';
+    const list = Object.entries(repos).filter(([id, r]) => id.toLowerCase().includes(q) && (!gg || r.files.some(f => f.path.endsWith('.gguf'))))
+      .sort((a, b) => b[1].downloads - a[1].downloads).map(([id, r]) => ({ id, downloads: r.downloads, lastModified: '2026-12-01T00:00:00.000Z' }));
+    return send(200, list);
+  }
+  let m = u.pathname.match(/^\/api\/models\/([^/]+\/[^/]+)\/tree\/([^/]+)$/);
+  if (m) { const r = repos[m[1]]; if (!r || m[2] !== r.sha) return send(404, { error: 'not found' }); return send(200, r.files.map(f => ({ type: 'file', path: f.path, size: f.size, lfs: f.path.match(/\.(gguf|safetensors)$/) ? { oid: f.sha, size: f.size } : undefined }))); }
+  m = u.pathname.match(/^\/api\/models\/([^/]+\/[^/]+)$/);
+  if (m) { const r = repos[m[1]]; if (!r) return send(404, {}); return send(200, { id: m[1], sha: r.sha, gated: r.gated || false, tags: [...(r.tags || ['gguf']), `license:${r.license}`] }); }
+  m = u.pathname.match(/^\/([^/]+\/[^/]+)\/resolve\/([^/]+)\/(.+)$/);
+  if (m) {
+    const r = repos[m[1]]; const name = decodeURIComponent(m[3]);
+    if (!r) return send(404, {});
+    if (r.gated) return send(401, { error: 'gated' });
+    const buf = real[name]; if (!buf) return send(404, {});
+    const range = req.headers.range && req.headers.range.match(/bytes=(\d+)-/);
+    const start = range ? Number(range[1]) : 0;
+    res.writeHead(range ? 206 : 200, { 'content-length': buf.length - start });
+    const flaky = name === 'Qwen3-0.6B-Q8_0.gguf' && !flakyServed;
+    let off = start; const chunk = 1 * MB;
+    const pump = () => {
+      if (off >= buf.length) return res.end();
+      if (flaky && off - start >= 15 * MB) { flakyServed = true; return res.destroy(); }
+      res.write(buf.subarray(off, Math.min(off + chunk, buf.length))); off += chunk;
+      setTimeout(pump, 60); // about 16 MB/s, so progress is visible
+    };
+    return pump();
+  }
+  send(404, {});
+});
+
+// ---------- runner ----------
+let passed = 0, failed = 0;
+function check(name, cond, extra) { if (cond) { passed++; console.log(`  ok    ${name}`); } else { failed++; console.log(`  FAIL  ${name}`, extra !== undefined ? JSON.stringify(extra).slice(0, 400) : ''); } }
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+await new Promise(r => server.listen(0, '127.0.0.1', r));
+const base = `http://127.0.0.1:${server.address().port}`;
+const home = fs.mkdtempSync(path.join(os.tmpdir(), 'keep-test-'));
+const env = { ...process.env, KEEP_HOME: home, KEEP_HF_BASE: base, KEEP_PICKS_URL: `${base}/picks.md`, KEEP_VERSION_URL: `${base}/package.json`, PATH: process.env.PATH };
+function keep(...a) {
+  return new Promise(resolve => {
+    execFile(process.execPath, [KEEP, ...a], { env, encoding: 'utf8' }, (err, stdout) => {
+      try { resolve(JSON.parse(stdout)); } catch { resolve({ ok: false, raw: String(stdout || (err && err.message)) }); }
+    });
+  });
+}
+const archive = path.join(home, 'archive'), second = path.join(home, 'second');
+
+console.log('settings');
+let r = (await keep('picks'));
+check('commands refuse to run before setup', r.ok === false && r.need === 'setup', r);
+r = (await keep('setup', '--archive', archive, '--second', 'none', '--engine', 'ollama', '--ram', '64', '--vram', '24', '--gpu', 'RTX 3090'));
+check('setup saves settings and prints the full path', r.ok && r.settings_path.endsWith(path.join('.the-keep', 'keep.json')) && r.say.includes(r.settings_path), r);
+check('memory is shown the way it is sold (64 GB, 24 GB)', /64 GB RAM, 24 GB on RTX 3090/.test(r.say) && r.settings.vram_gb === 25.8, r.say);
+check('setup warns when there is no second copy', /not a backup/.test(r.say), r.say);
+check('setup dates from the system clock', r.settings.updated === new Date().toLocaleDateString('sv-SE'), r.settings.updated);
+check('ollama means gguf', r.settings.format === 'gguf');
+r = (await keep('settings', '--set', `second_copy=${second}`));
+check('settings --set second_copy', r.ok && r.settings.second_copy === second, r);
+
+console.log('picks log');
+r = (await keep('picks'));
+check('reads the newest section', r.ok && r.latest_date === '2026-12-09' && r.latest.length === 2, r);
+check('main pick listed first', r.latest[0].role === 'pick' && r.latest[0].repo.startsWith('dealignai/'));
+check('fit for 37.4 GB on 24 GB card + 64 GB RAM is "works"', r.latest[0].fit === 'works', r.latest[0].fit);
+check('rejects an entry that is not a Hugging Face repo id', r.rejected_entries.some(x => x.problems.includes('repo')), r.rejected_entries);
+check('withdrawn picks are not offered', !r.older_not_kept.some(p => p.repo === 'Qwen/Qwen3-14B-GGUF'), r.older_not_kept);
+check('older active picks are offered', r.older_not_kept.some(p => p.repo === 'Qwen/Qwen3-4B-GGUF'));
+check('reports a newer published version', r.update && r.update.newer === true && /pi update --extensions/.test(r.update.say), r.update);
+
+console.log('matching names');
+check('"Qwen 4" matches the main pick by alias', (await keep('match', 'Qwen 4')).matches[0]?.repo === 'dealignai/Qwen4-35B-A3B-UNCENSORED-GGUF');
+check('"qwen4-uncensored" matches too', (await keep('match', 'qwen4-uncensored')).matches.length === 1);
+check('a withdrawn pick does not match', (await keep('match', 'qwen3 14b')).matches.length === 0);
+check('an unrelated name does not match', (await keep('match', 'llama 3')).matches.length === 0);
+
+console.log('search and ranking');
+r = (await keep('search', 'qwen3', '4b'));
+check('"qwen3 4b" finds the maker\'s own GGUF first', r.ok && r.results[0].id === 'Qwen/Qwen3-4B-GGUF', r.results);
+check('a bigger sibling (14B) is not a match', !r.results.some(x => x.id === 'Qwen/Qwen3-14B-GGUF'));
+check('a variant the user did not ask for ranks last', r.results[r.results.length - 1].id === 'someone/Qwen3-4B-abliterated-GGUF', r.results);
+r = (await keep('search', 'qwen4', 'uncensored'));
+check('"qwen4 uncensored" finds the uncensored build only', r.ok && r.results.length === 1 && r.results[0].id.startsWith('dealignai/'), r.results);
+check('nonsense finds nothing and asks for a link', (await keep('search', 'zzzz', 'nothing')).ok === false);
+
+console.log('choosing the file');
+r = (await keep('choose', 'dealignai/Qwen4-35B-A3B-UNCENSORED-GGUF'));
+check('uses the newsletter file and pinned commit', r.ok && r.choice.file === 'Qwen4-35B-A3B-Q4_K_M.gguf' && r.revision === SHA.dealign && r.pinned_by_newsletter, r);
+check('passes the newsletter checksum along', r.choice.sha256_from_log === repos['dealignai/Qwen4-35B-A3B-UNCENSORED-GGUF'].files[1].sha);
+check('custom license gets a gentle note', !r.permissive && /Respecting it is up to you/.test(r.say), r.say);
+check('vision projector and draft files are never candidates', !r.files.some(f => /mmproj|mtp-/.test(f.file)), r.files);
+r = (await keep('choose', 'test/Qwen4-copy-GGUF'));
+check('a 2-bit file that fits the card is passed over for Q4_K_M', r.files.find(f => f.quant === 'IQ2_XXS').fit === 'fast', r.files);
+check('nothing else fits the card alone: Q4_K_M is chosen', r.ok && r.choice.file === 'Qwen4-35B-A3B-Q4_K_M.gguf', r.choice);
+r = (await keep('choose', 'test/Plain-4B-GGUF'));
+check('everything fits the card: largest non-full-precision file (Q8_0)', r.ok && r.choice.quant === 'Q8_0', r.choice);
+r = (await keep('choose', 'Qwen/Qwen3-4B-GGUF'));
+check('an older pick still gets the newsletter file over the largest one', r.ok && r.choice.quant === 'Q4_K_M' && /newsletter/.test(r.choice.why), r.choice);
+r = (await keep('choose', 'unsloth/Big-GGUF'));
+check('split files are treated as one model', r.ok && r.choice.parts.length === 2 && r.choice.size_gb === 50, r.choice);
+r = (await keep('choose', 'meta-llama/Gated-GGUF'));
+check('gated repos are flagged', r.ok && r.gated === true && /gated/.test(r.say), r);
+r = (await keep('choose', 'nobody/does-not-exist'));
+check('missing repo says so', r.ok === false && /does not exist/.test(r.say), r);
+(await keep('settings', '--set', 'ram_gb=16', '--set', 'vram_gb=0'));
+r = (await keep('choose', 'test/Qwen4-copy-GGUF'));
+check('16 GB laptop: Qwen4 is too big, and says so', r.ok === false && /fit this machine/.test(r.say), r);
+(await keep('settings', '--set', 'ram_gb=32'));
+r = (await keep('choose', 'test/Qwen4-copy-GGUF'));
+check('32 GB laptop: only the 2-bit file runs, and it says it is weaker', r.ok && r.choice.quant === 'IQ2_XXS' && /weaker/.test(r.say), r.choice);
+r = (await keep('choose', 'Qwen/Qwen3-4B-GGUF'));
+check('16 GB laptop: Qwen3-4B Q4_K_M, runs from system memory', r.ok && r.choice.quant === 'Q4_K_M' && r.choice.fit === 'works', r.choice);
+(await keep('settings', '--set', 'ram_gb=64', '--set', 'vram_gb=24'));
+(await keep('settings', '--set', 'engine=mlx'));
+r = (await keep('choose', 'Qwen/Qwen3-0.6B'));
+check('mlx means full-precision safetensors', r.ok && r.choice.file === 'full model (safetensors)', r.choice);
+(await keep('settings', '--set', 'engine=ollama'));
+
+console.log('download, resume, progress, checks');
+r = (await keep('choose', 'Qwen/Qwen3-0.6B-GGUF'));
+check('picks the newsletter file for the small pick', r.choice.file === 'Qwen3-0.6B-Q8_0.gguf', r.choice);
+r = (await keep('download', 'Qwen/Qwen3-0.6B-GGUF', '--file', r.choice.file, '--revision', r.revision, '--sha256', r.choice.sha256_from_log));
+check('download starts in the background', r.ok && r.pid > 0, r);
+const lines = []; let st;
+for (let i = 0; i < 120; i++) { await sleep(500); st = (await keep('status')); lines.push(st.say); if (!['starting', 'downloading', 'checking'].includes(st.state)) break; }
+check('status shows a progress line with speed and time left', lines.some(l => /^Downloading Qwen3-0\.6B-Q8_0\.gguf: \d+\.\d of 0\.0 GB \(\d+%\), \d+ MB\/s, about \d+ s left$/.test(l) || /^Downloading Qwen3-0\.6B-Q8_0\.gguf: .* MB\/s, about/.test(l)), lines.slice(0, 6));
+check('survives a dropped connection and finishes (resume)', st.state === 'done' && flakyServed, st);
+check('checksum matches Hugging Face and the newsletter', /matches Hugging Face and the newsletter/.test(st.say), st.say);
+const dest = path.join(archive, 'Qwen3-0.6B-GGUF');
+const sums = fs.readFileSync(path.join(dest, 'checksums.txt'), 'utf8');
+check('checksums.txt written', sums.includes(repos['Qwen/Qwen3-0.6B-GGUF'].files[1].sha));
+check('LICENSE and README saved', fs.existsSync(path.join(dest, 'LICENSE')) && fs.existsSync(path.join(dest, 'README.md')));
+check('no partial files left behind', !fs.readdirSync(dest).some(f => f.endsWith('.part')));
+
+r = (await keep('copy'));
+check('copy starts', r.ok, r);
+for (let i = 0; i < 120; i++) { await sleep(300); st = (await keep('status')); if (!['starting', 'copying', 'checking'].includes(st.state)) break; }
+check('second copy done and checked', st.state === 'done' && /Second copy done/.test(st.say), st);
+r = (await keep('record'));
+check('record writes the manifest row with the second copy', r.ok && fs.readFileSync(r.manifest, 'utf8').includes(`| Qwen/Qwen3-0.6B-GGUF | Qwen3-0.6B-Q8_0.gguf | ${SHA.q06} |`) && fs.readFileSync(r.manifest, 'utf8').includes(path.join(second, 'Qwen3-0.6B-GGUF')), r);
+check('record sets the next refresh three months out', /^\d{4}-\d{2}-\d{2}$/.test(r.next_refresh));
+check('DOWNLOADED.txt has repo, commit and date', /Commit: a{40}/.test(fs.readFileSync(path.join(dest, 'DOWNLOADED.txt'), 'utf8')));
+check('record twice adds no duplicate row', ((await keep('record')), fs.readFileSync(path.join(archive, 'MANIFEST.md'), 'utf8').split('Qwen3-0.6B-Q8_0.gguf').length === 2));
+check('check now says it is kept', (await keep('check', 'Qwen/Qwen3-0.6B-GGUF', '--file', 'Qwen3-0.6B-Q8_0.gguf')).kept === true);
+check('picks now marks the small pick as kept', (await keep('picks')).latest.find(p => p.role === 'small').kept === true);
+
+r = (await keep('download', 'Qwen/Qwen3-0.6B-GGUF', '--file', 'Qwen3-0.6B-Q4_K_M.gguf', '--revision', SHA.q06, '--sha256', '0'.repeat(64)));
+for (let i = 0; i < 120; i++) { await sleep(500); st = (await keep('status')); if (!['starting', 'downloading', 'checking'].includes(st.state)) break; }
+check('a checksum that does not match the newsletter stops with a warning', st.state === 'mismatch' && /STOP/.test(st.say) && /issues/.test(st.say), st);
+
+r = (await keep('download', 'meta-llama/Gated-GGUF', '--file', 'Gated-Q4_K_M.gguf', '--revision', SHA.gated));
+for (let i = 0; i < 60; i++) { await sleep(500); st = (await keep('status')); if (!['starting', 'downloading', 'checking'].includes(st.state)) break; }
+check('a gated download fails with a plain explanation', st.state === 'failed' && /gated/.test(st.say), st);
+
+r = (await keep('download', 'Qwen/Qwen3-0.6B-GGUF', '--file', 'nope.gguf', '--revision', SHA.q06));
+check('a file that is not in the repo is refused', r.ok === false && /is not in/.test(r.say), r);
+
+(await keep('settings', '--set', `archive=${path.join(home, 'unplugged-drive')}`));
+r = (await keep('choose', 'Qwen/Qwen3-4B-GGUF'));
+check('an unplugged archive drive stops everything', r.ok === false && /not reachable/.test(r.say), r);
+
+console.log(`\n${passed} passed, ${failed} failed`);
+server.close();
+fs.rmSync(home, { recursive: true, force: true });
+process.exit(failed ? 1 : 0);
