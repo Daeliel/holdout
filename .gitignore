@@ -6,3 +6,9 @@ Thumbs.db
 *.bin
 *.pt
 .env
+
+# Local agent files
+.pi/
+.tmp/
+AGENTS.md
+nul

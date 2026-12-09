@@ -1,7 +1,7 @@
 # The Keep
 
 **Free tools to own your AI and the devices you paid for.**
-Skills, apps, unlocks and models from my lab.
+Skills, apps, unlocks and models from my lab, built and backed up on my own hardware.
 
 **Anything you take from The Keep, you keep.**
 
@@ -9,13 +9,17 @@ Every kit here is free, open and runs on hardware you own. Each one links to the
 
 ## Read before you install
 
-Skills can tell an AI agent to run commands on your machine. Read a skill before you install it. Every skill in The Keep asks before it downloads, changes or deletes anything, and none of them handle your passwords or access tokens.
+Skills can tell an AI agent to run commands on your machine. Read a skill before you install it. Every skill in The Keep asks before it downloads, changes or deletes anything, and none of them handle your passwords or access tokens. The one exception is on purpose: when you tell the keep skill to "keep the latest picks", that is your yes, and it starts the downloads right away while showing you each one so you can stop it.
+
+## Works best with a capable model
+
+Skills are instructions that an AI model reads and carries out, so the result depends on the model running them. I write every skill to work on small local models as well as large ones, but small models still misread steps more often. If a skill fails, gets stuck or does something odd, [report it](https://github.com/Daeliel/the-keep/issues/new?template=skill-problem.md) and name the model you used. Those reports are how the skills get sturdier.
 
 ## What's inside
 
 | Kit | Type | What it does | The story behind it |
 |---|---|---|---|
-| [archive-baseline](skills/models/archive-baseline/SKILL.md) | Skill | Builds an offline archive of open AI models you can run, with license snapshots, pinned versions, checksums and a backup copy | [Read the piece](https://read.juricadujmovic.com) |
+| [keep](skills/models/keep/SKILL.md) | Skill | Type `keep <model name>`, or `keep the latest picks`, and the model is yours for good: saved to your own drive with its license, a pinned version, checksums and a backup copy. Say it however you like: save, download, get, archive | [Read the piece](https://read.juricadujmovic.com) |
 
 ### Also from the lab (separate repos)
 
@@ -23,6 +27,10 @@ Skills can tell an AI agent to run commands on your machine. Read a skill before
 |---|---|
 | [pi-client](https://github.com/Daeliel/pi-client) | Guardrails that keep small local models from looping, faking results or breaking things, for the Pi coding agent |
 | [Viture HUD](https://github.com/Daeliel/viture-hud) | Turns VITURE XR glasses into a sharp, private second screen on Windows PCs, including through an HDMI adapter |
+
+## Want a kit?
+
+Tell me what you rent today that you would rather own: [request a kit](https://github.com/Daeliel/the-keep/issues/new?template=kit-request.md). The best requests become kits, and the stories behind them become newsletter pieces.
 
 ## How to install the skills
 
@@ -41,10 +49,13 @@ The skills follow the open [Agent Skills](https://agentskills.io/specification) 
 - `devices/` unlocking and enhancing hardware you own
 - `models/` model cards, training notes and checksums for models I train (weights are linked, never stored here)
 - `lab/` everything else
+- `picks/` the models recommended in the newsletter, newest first ([PICKS.md](picks/PICKS.md))
 
-## Where The Keep lives
+## Disclaimer
 
-The Keep is built on my own hardware and backed up to my own storage. GitHub is where you get it, but it is never the only copy. If this repo ever disappears, I can put it back up elsewhere, and I will say where in my newsletter.
+Everything here is provided as is, without warranty of any kind. I test what I recommend on my own hardware and take every precaution I reasonably can, but things can still go wrong: an uploader can change a file, a model can behave in ways I did not see, and an AI agent can misread a skill.
+
+You decide what you download, install and run, and that responsibility stays with you. I accept no liability for any loss or damage from using the kits, skills or model picks in this repository, or from any model, file or code you download through them. Models come from third parties and carry their own licenses; respecting those licenses is up to you. Model picks are editorial recommendations, not endorsements of the people who published the files.
 
 ## License
 
