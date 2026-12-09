@@ -2,6 +2,10 @@
 
 New kits and changes, newest first.
 
+## 0.4.1 (2026-12-09)
+
+- **keep**: always reads the newest picks, even in the first minutes after they are published.
+
 ## 0.4.0 (2026-12-09)
 
 - **keep**: a helper script now does every deterministic step: hardware detection, settings, reading the picks, matching names, ranking search results, choosing the file that fits, background downloads that resume after a dropped connection, SHA-256 checks against Hugging Face and the newsletter's published checksum, the second copy and the manifest. The model only talks to you. Needs Node.js 18 or newer (every Pi install has it); without it, the skill follows plain step-by-step instructions instead.

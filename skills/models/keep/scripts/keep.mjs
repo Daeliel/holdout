@@ -30,7 +30,7 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 
-const VERSION = '0.4.0';
+const VERSION = '0.4.1';
 const HF = (process.env.KEEP_HF_BASE || 'https://huggingface.co').replace(/\/$/, '');
 const PICKS_URL = process.env.KEEP_PICKS_URL || 'https://raw.githubusercontent.com/Daeliel/the-keep/main/picks/PICKS.md';
 const VERSION_URL = process.env.KEEP_VERSION_URL || 'https://raw.githubusercontent.com/Daeliel/the-keep/main/package.json';
@@ -101,7 +101,9 @@ async function getJSON(url) {
   return r.json();
 }
 async function getText(url) {
-  const r = await fetch(url, { headers: { 'User-Agent': `the-keep/${VERSION}` } });
+  // Ask for a fresh copy: GitHub's file server otherwise serves a cached one for a few minutes after a push.
+  const fresh = url + (url.includes('?') ? '&' : '?') + 't=' + Date.now();
+  const r = await fetch(fresh, { headers: { 'User-Agent': `the-keep/${VERSION}`, 'Cache-Control': 'no-cache' } });
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
   return r.text();
 }
