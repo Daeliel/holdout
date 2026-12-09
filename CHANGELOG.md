@@ -2,6 +2,13 @@
 
 New kits and changes, newest first.
 
+## 0.8.0 (2026-12-09)
+
+- The Keep is now The Holdout. The repository lives at https://github.com/Daeliel/holdout, and the old address forwards there.
+- The `keep` command and skill stay the same: anything you take from The Holdout, you keep.
+- Settings now live in `~/.holdout`. If you installed before the rename, your `~/.the-keep` folder keeps working as it is.
+- Pi installs from the old address keep working, and the installer recognizes both.
+
 ## 0.7.2 (2026-12-09)
 
 - Typing small or floor at the faster-or-smarter question now picks that model, instead of being read as smarter or faster.

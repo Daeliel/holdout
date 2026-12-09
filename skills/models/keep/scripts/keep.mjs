@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// keep.mjs: the deterministic half of The Keep's "keep" skill.
+// keep.mjs: the deterministic half of The Holdout's "keep" skill.
 // The agent talks to the user; this script does the measuring, matching,
 // downloading, checking and record keeping, so results never depend on how
 // well a model does arithmetic. No dependencies beyond Node.js 18 or newer.
-// MIT License, (c) 2026 Jurica Dujmovic. https://github.com/Daeliel/the-keep
+// MIT License, (c) 2026 Jurica Dujmovic. https://github.com/Daeliel/holdout
 //
 // Every command prints one JSON object. Show the user its "say" field.
 // Commands:
@@ -22,7 +22,7 @@
 //   register <repo> [--engine E] [--ctx N]   make a kept model show up in an engine: ollama, lmstudio, llama.cpp or mlx
 //   starter [--tier large|mid|small|floor]   the first model for this machine, from the starters list
 //   help                            this list
-//   version                         is a newer version of The Keep out?
+//   version                         is a newer version of The Holdout out?
 
 import fs from 'node:fs';
 import os from 'node:os';
@@ -33,17 +33,18 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 
-const VERSION = '0.7.2';
+const VERSION = '0.8.0';
 const HF = (process.env.KEEP_HF_BASE || 'https://huggingface.co').replace(/\/$/, '');
-const PICKS_URL = process.env.KEEP_PICKS_URL || 'https://raw.githubusercontent.com/Daeliel/the-keep/main/picks/PICKS.md';
-const VERSION_URL = process.env.KEEP_VERSION_URL || 'https://raw.githubusercontent.com/Daeliel/the-keep/main/package.json';
+const PICKS_URL = process.env.KEEP_PICKS_URL || 'https://raw.githubusercontent.com/Daeliel/holdout/main/picks/PICKS.md';
+const VERSION_URL = process.env.KEEP_VERSION_URL || 'https://raw.githubusercontent.com/Daeliel/holdout/main/package.json';
 const HOME = process.env.KEEP_HOME || os.homedir();
-const SETTINGS_DIR = path.join(HOME, '.the-keep');
+// Settings live in ~/.holdout. Installs from before the rename keep using ~/.the-keep if it is already there.
+const SETTINGS_DIR = fs.existsSync(path.join(HOME, '.holdout')) || !fs.existsSync(path.join(HOME, '.the-keep')) ? path.join(HOME, '.holdout') : path.join(HOME, '.the-keep');
 const SETTINGS = path.join(SETTINGS_DIR, 'keep.json');
 const OLD_SETTINGS = path.join(SETTINGS_DIR, 'archive-baseline.json');
 const SELF = fileURLToPath(import.meta.url);
 const GB = 1e9;
-const ISSUES = 'https://github.com/Daeliel/the-keep/issues/new?template=skill-problem.md';
+const ISSUES = 'https://github.com/Daeliel/holdout/issues/new?template=skill-problem.md';
 
 const CONVERTERS = ['ggml-org', 'unsloth', 'bartowski', 'lmstudio-community'];
 const MAKERS = [
@@ -112,7 +113,7 @@ function run(cmd, a, timeout = 8000) {
   return null;
 }
 function headers() {
-  const h = { 'User-Agent': `the-keep/${VERSION}` };
+  const h = { 'User-Agent': `holdout/${VERSION}` };
   if (process.env.HF_TOKEN) h.Authorization = `Bearer ${process.env.HF_TOKEN}`;
   return h;
 }
@@ -124,7 +125,7 @@ async function getJSON(url) {
 async function getText(url) {
   // Ask for a fresh copy: GitHub's file server otherwise serves a cached one for a few minutes after a push.
   const fresh = url + (url.includes('?') ? '&' : '?') + 't=' + Date.now();
-  const r = await fetch(fresh, { headers: { 'User-Agent': `the-keep/${VERSION}`, 'Cache-Control': 'no-cache' } });
+  const r = await fetch(fresh, { headers: { 'User-Agent': `holdout/${VERSION}`, 'Cache-Control': 'no-cache' } });
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
   return r.text();
 }
@@ -419,7 +420,7 @@ function needKept(s, pos, opt, what) {
   const target = pos[0] || (opt.dest && opt.dest !== true ? path.basename(String(opt.dest)) : null);
   if (!target) fail(`${what} needs the model: the repo id (owner/name) or its folder name in your archive.`);
   const job = keptJob(s, target);
-  if (!job) fail(`${target} is not in your archive, or it was kept before this version of The Keep. Keep it with download first.`);
+  if (!job) fail(`${target} is not in your archive, or it was kept before this version of The Holdout. Keep it with download first.`);
   if (job.state !== 'done') fail(`${target} has not finished downloading and checking yet. Follow it with status.`);
   return job;
 }
@@ -545,7 +546,7 @@ async function versionCheck() {
   try {
     const pkg = JSON.parse(await getText(VERSION_URL));
     const newer = cmpVer(pkg.version, VERSION) > 0;
-    return { installed: VERSION, published: pkg.version, newer, say: newer ? 'A newer version of The Keep is out. Run `pi update --extensions` to get it.' : '' };
+    return { installed: VERSION, published: pkg.version, newer, say: newer ? 'A newer version of The Holdout is out. Run `pi update --extensions` to get it.' : '' };
   } catch { return { installed: VERSION, published: null, newer: false, say: '' }; }
 }
 
@@ -760,11 +761,11 @@ const commands = {
     const secondDir = s.second_copy ? path.join(s.second_copy, path.basename(job.dest)) : null;
     const copyJob = secondDir ? readJSON(jobPath(secondDir)) : null;
     const second = copyJob && copyJob.state === 'done' ? secondDir : 'none';
-    const note = `Repository: ${job.repo}\nFile: ${file}\nCommit: ${job.revision}\nLicense: ${license}\nDownloaded: ${job.date}\nKept with: The Keep ${VERSION}, https://github.com/Daeliel/the-keep\n`;
+    const note = `Repository: ${job.repo}\nFile: ${file}\nCommit: ${job.revision}\nLicense: ${license}\nDownloaded: ${job.date}\nKept with: The Holdout ${VERSION}, https://github.com/Daeliel/holdout\n`;
     fs.writeFileSync(path.join(job.dest, 'DOWNLOADED.txt'), note);
     if (second !== 'none') { try { fs.writeFileSync(path.join(second, 'DOWNLOADED.txt'), note); } catch { /* best effort */ } }
     const mf = path.join(s.archive, 'MANIFEST.md');
-    if (!fs.existsSync(mf)) fs.writeFileSync(mf, '# My AI archive\n\nKept with The Keep: https://github.com/Daeliel/the-keep\n\n| Model | Repository | File | Commit | License | Kept on | Size GB | Engine | Second copy |\n|---|---|---|---|---|---|---|---|---|\n');
+    if (!fs.existsSync(mf)) fs.writeFileSync(mf, '# My AI archive\n\nKept with The Holdout: https://github.com/Daeliel/holdout\n\n| Model | Repository | File | Commit | License | Kept on | Size GB | Engine | Second copy |\n|---|---|---|---|---|---|---|---|---|\n');
     const already = isKept(s, job.repo, file);
     if (!already) fs.appendFileSync(mf, `| ${path.basename(job.dest)} | ${job.repo} | ${file} | ${job.revision} | ${license} | ${job.date} | ${fmtGB(size)} | ${engine} | ${second} |\n`);
     const refresh = addMonths(today(), 3);
@@ -833,7 +834,7 @@ const commands = {
     const s = loadSettings() || detect();
     const { starters, error } = await fetchPicks();
     if (error) return out({ ok: false, say: `Could not reach the starters list (${error}).` });
-    if (!starters.length) return out({ ok: false, say: 'The picks log has no starters list yet. The published copy of The Keep may be older than this installer: try again later, or keep a model by name.' });
+    if (!starters.length) return out({ ok: false, say: 'The picks log has no starters list yet. The published copy of The Holdout may be older than this installer: try again later, or keep a model by name.' });
     let pick;
     if (opt.tier && opt.tier !== true) {
       const p = starters.find(x => x.role === String(opt.tier) && !x.withdrawn);

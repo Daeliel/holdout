@@ -10,8 +10,8 @@ Last reviewed: 2026-12-09
 | --- | --- | --- | --- | --- | --- |
 | 2026-12 | Nvidia is buying Hugging Face [link once published] | Every article adds something to your keep: a model, a skill, an app, or a way to get more out of hardware you own | Each issue lists what it adds; the addition lands in this repo or in [picks/PICKS.md](picks/PICKS.md) before the issue goes out | Every issue | On track |
 | 2026-12 | Nvidia is buying Hugging Face | I'll keep score on the Hugging Face risk and report back, and say so if all three signals stay quiet through 2027 | Quarterly check of the three signals below, reported in the newsletter | 2027-03 | On track |
-| 2026-12 | Nvidia is buying Hugging Face | Your keep grows beyond chat models: models that draw, talk or make music | Future issues cover image, video, voice and music models, and the keep skill learns to fetch them (today it handles chat models in GGUF and MLX only) | 2027-03 | Planned |
-| 2026-12 | Nvidia is buying Hugging Face | Tell me on GitHub when something breaks and I'll fix it | I watch [issues](https://github.com/Daeliel/the-keep/issues) and answer every report | Ongoing | On track |
+| 2026-12 | Nvidia is buying Hugging Face | The AI you own grows beyond chat models: models that draw, talk or make music | Future issues cover image, video, voice and music models, and the keep skill learns to fetch them (today it handles chat models in GGUF and MLX only) | 2027-03 | Planned |
+| 2026-12 | Nvidia is buying Hugging Face | Tell me on GitHub when something breaks and I'll fix it | I watch [issues](https://github.com/Daeliel/holdout/issues) and answer every report | Ongoing | On track |
 
 ## Watch list: the Hugging Face deal
 

@@ -206,7 +206,7 @@ console.log('settings');
 let r = (await keep('picks'));
 check('commands refuse to run before setup', r.ok === false && r.need === 'setup', r);
 r = (await keep('setup', '--archive', archive, '--second', 'none', '--engine', 'ollama', '--ram', '64', '--vram', '24', '--gpu', 'RTX 3090'));
-check('setup saves settings and prints the full path', r.ok && r.settings_path.endsWith(path.join('.the-keep', 'keep.json')) && r.say.includes(r.settings_path), r);
+check('setup saves settings and prints the full path', r.ok && r.settings_path.endsWith(path.join('.holdout', 'keep.json')) && r.say.includes(r.settings_path), r);
 check('memory is shown the way it is sold (64 GB, 24 GB)', /64 GB RAM, 24 GB on RTX 3090/.test(r.say) && r.settings.vram_gb === 25.8, r.say);
 check('setup warns when there is no second copy', /not a backup/.test(r.say), r.say);
 check('setup dates from the system clock', r.settings.updated === new Date().toLocaleDateString('sv-SE'), r.settings.updated);
@@ -214,7 +214,7 @@ check('ollama means gguf', r.settings.format === 'gguf');
 r = (await keep('settings', '--set', `second_copy=${second}`));
 check('settings --set second_copy', r.ok && r.settings.second_copy === second, r);
 
-const hk = path.join(home, '.the-keep', 'keep.json');
+const hk = path.join(home, '.holdout', 'keep.json');
 const saved = JSON.parse(fs.readFileSync(hk, 'utf8'));
 fs.writeFileSync(hk, JSON.stringify({ ...saved, ram_gb: 64, vram_gb: 24, mem_units: undefined }));
 r = (await keep('settings'));

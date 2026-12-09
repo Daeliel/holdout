@@ -1,21 +1,32 @@
-# The Keep
+# The Holdout
 
 **Free tools to own your AI and the devices you paid for.**
 Skills, apps, unlocks and models from my lab, built and backed up on my own hardware.
 
-**Anything you take from The Keep, you keep.**
+```text
++-----------------------------------------------------------------------------+
+|                                                                             |
+|   _____  _   _  _____     _   _   ___   _      ____    ___   _   _  _____   |
+|  |_   _|| | | || ____|   | | | | / _ \ | |    |  _ \  / _ \ | | | ||_   _|  |
+|    | |  | |_| ||  _|     | |_| || | | || |    | | | || | | || | | |  | |    |
+|    | |  |  _  || |___    |  _  || |_| || |___ | |_| || |_| || |_| |  | |    |
+|    |_|  |_| |_||_____|   |_| |_| \___/ |_____||____/  \___/  \___/   |_|    |
+|                                                                             |
+|                Anything you take from The Holdout, you keep.                |
++-----------------------------------------------------------------------------+
+```
 
 Every kit here is free, open and runs on hardware you own. Each one links to the piece that explains why it exists and when to use it. Those pieces live in my newsletter: [read.juricadujmovic.com](https://read.juricadujmovic.com).
 
 ## Read before you install
 
-Skills can tell an AI agent to run commands on your machine. Read a skill before you install it. Every skill in The Keep asks before it downloads, changes or deletes anything, and none of them handle your passwords or access tokens. The one exception is on purpose: when you tell the keep skill to "keep the latest picks", that is your yes, and it starts the downloads right away while showing you each one so you can stop it.
+Skills can tell an AI agent to run commands on your machine. Read a skill before you install it. Every skill in The Holdout asks before it downloads, changes or deletes anything, and none of them handle your passwords or access tokens. The one exception is on purpose: when you tell the keep skill to "keep the latest picks", that is your yes, and it starts the downloads right away while showing you each one so you can stop it.
 
 The keep skill also runs a small script of mine, [keep.mjs](skills/models/keep/scripts/keep.mjs), when your computer has Node.js 18 or newer (every Pi install does). It has no outside dependencies and fits in one read, so you can check exactly what it does. Without Node.js, the skill falls back to plain step-by-step instructions ([MANUAL.md](skills/models/keep/MANUAL.md)).
 
 ## Works best with a capable model
 
-Skills are instructions that an AI model reads and carries out, so the result depends on the model running them. I write every skill to work on small local models as well as large ones, but small models still misread steps more often. If a skill fails, gets stuck or does something odd, [report it](https://github.com/Daeliel/the-keep/issues/new?template=skill-problem.md) and name the model you used. Those reports are how the skills get sturdier.
+Skills are instructions that an AI model reads and carries out, so the result depends on the model running them. I write every skill to work on small local models as well as large ones, but small models still misread steps more often. If a skill fails, gets stuck or does something odd, [report it](https://github.com/Daeliel/holdout/issues/new?template=skill-problem.md) and name the model you used. Those reports are how the skills get sturdier.
 
 ## What's inside
 
@@ -32,7 +43,7 @@ Skills are instructions that an AI model reads and carries out, so the result de
 
 ## Want a kit?
 
-Tell me what you rent today that you would rather own: [request a kit](https://github.com/Daeliel/the-keep/issues/new?template=kit-request.md). The best requests become kits, and the stories behind them become newsletter pieces.
+Tell me what you rent today that you would rather own: [request a kit](https://github.com/Daeliel/holdout/issues/new?template=kit-request.md). The best requests become kits, and the stories behind them become newsletter pieces.
 
 ## The easy way: one installer (Windows)
 
@@ -51,7 +62,7 @@ It checks what your computer already has, shows you a plan, and asks before ever
 With [Pi](https://pi.dev):
 
 ```
-pi install git:github.com/Daeliel/the-keep
+pi install git:github.com/Daeliel/holdout
 ```
 
 To get the latest version later:

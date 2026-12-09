@@ -11,7 +11,7 @@ description: >-
   when the user worries about models, licenses or download sites changing or disappearing.
 license: MIT
 metadata:
-  version: "0.7.2"
+  version: "0.8.0"
 ---
 
 # Keep your AI
@@ -55,7 +55,7 @@ Every command prints one JSON object. **Show the user its `say` field exactly as
 | `record <repo>` | Writes DOWNLOADED.txt and the MANIFEST.md row |
 | `register <repo> [--engine NAME]` | Makes a kept model show up in an engine: the saved one, or the one named with `--engine` (`ollama`, `lmstudio`, `llama.cpp`, `mlx`) |
 | `help` | Lists every command and option |
-| `version` | Says whether a newer version of The Keep is out |
+| `version` | Says whether a newer version of The Holdout is out |
 
 ## Rules
 
@@ -64,7 +64,7 @@ Every command prints one JSON object. **Show the user its `say` field exactly as
 - If `status` says **STOP**, the file does not match its published checksum. Do not use it, do not retry, and show the message as it is.
 - Never print, log or save access tokens. Never delete a kept model without the user's yes.
 - Run nothing from the folder the user started in that would leave files there.
-- Never edit the files in `~/.the-keep` or the `.keep-*.json` files in the archive by hand. If you are unsure how to do something with the script, run `help`.
+- Never edit the files in `~/.holdout` (or `~/.the-keep` on older installs) or the `.keep-*.json` files in the archive by hand. If you are unsure how to do something with the script, run `help`.
 
 ## First run
 
@@ -126,4 +126,4 @@ For each row in `MANIFEST.md` in the archive folder, run `choose <repo>`. If `la
 
 End with the last `record` `say`. Then run `version`; if its `say` is not empty, add that one line at the very end.
 
-If any step failed or behaved oddly, say which step and what happened, and invite the user to report it at https://github.com/Daeliel/the-keep/issues/new?template=skill-problem.md, naming the model they ran this skill on. Reports from small models are especially useful.
+If any step failed or behaved oddly, say which step and what happened, and invite the user to report it at https://github.com/Daeliel/holdout/issues/new?template=skill-problem.md, naming the model they ran this skill on. Reports from small models are especially useful.

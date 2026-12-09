@@ -1,7 +1,7 @@
 {
-  "name": "the-keep",
-  "version": "0.7.2",
-  "description": "Free tools to own your AI and the devices you paid for. Anything you take from The Keep, you keep.",
+  "name": "holdout",
+  "version": "0.8.0",
+  "description": "Free tools to own your AI and the devices you paid for. Anything you take from The Holdout, you keep.",
   "keywords": [
     "pi-package",
     "agent-skills",
@@ -12,7 +12,7 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/Daeliel/the-keep"
+    "url": "https://github.com/Daeliel/holdout"
   },
   "pi": {
     "skills": [

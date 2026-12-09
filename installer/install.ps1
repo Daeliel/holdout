@@ -1,20 +1,22 @@
-# The Keep installer for Windows
-# Sets up a local AI you own: an engine (LM Studio or Ollama), the Pi agent, The Keep's
+# The Holdout installer for Windows
+# Sets up a local AI you own: an engine (LM Studio or Ollama), the Pi agent, The Holdout's
 # skills and a first model that fits this computer. Nothing is installed without a yes.
 #
 #   install-windows.bat              install or repair
 #   install-windows.bat -DryRun      show every step without changing anything
 #   install-windows.bat -Uninstall   remove what this installer added (never your models)
 #
-# MIT License, (c) 2026 Jurica Dujmovic. https://github.com/Daeliel/the-keep
+# MIT License, (c) 2026 Jurica Dujmovic. https://github.com/Daeliel/holdout
 
 param([switch]$DryRun, [switch]$Uninstall)
 
 $ErrorActionPreference = 'Continue'
-$InstallerVersion = '0.7.2'
-$Repo = 'https://github.com/Daeliel/the-keep'
-$Issues = 'https://github.com/Daeliel/the-keep/issues/new?template=skill-problem.md'
-$KeepHome = Join-Path $HOME '.the-keep'
+$InstallerVersion = '0.8.0'
+$Repo = 'https://github.com/Daeliel/holdout'
+$Issues = 'https://github.com/Daeliel/holdout/issues/new?template=skill-problem.md'
+# Installs from before the rename keep using ~/.the-keep if it is already there.
+$KeepHome = Join-Path $HOME '.holdout'
+if (-not (Test-Path $KeepHome) -and (Test-Path (Join-Path $HOME '.the-keep'))) { $KeepHome = Join-Path $HOME '.the-keep' }
 $RecordFile = Join-Path $KeepHome 'installed.json'
 $PiDir = Join-Path $HOME '.pi\agent'
 $RepoRoot = Split-Path -Parent $PSScriptRoot
@@ -97,6 +99,7 @@ $script:KeepJs = $null
 function FindKeepJs {
   # The copy shipped next to this installer first: Pi's copy can be older and lack commands the installer uses.
   $c = @((Join-Path $RepoRoot 'skills\models\keep\scripts\keep.mjs'),
+         (Join-Path $PiDir 'git\github.com\Daeliel\holdout\skills\models\keep\scripts\keep.mjs'),
          (Join-Path $PiDir 'git\github.com\Daeliel\the-keep\skills\models\keep\scripts\keep.mjs'))
   foreach ($p in $c) { if (Test-Path $p) { return $p } }
   return $null
@@ -125,12 +128,12 @@ function FollowJob([string]$label) {
 
 # ---------------------------------------------------------------- uninstall
 if ($Uninstall) {
-  Head 'Remove what The Keep installer added'
+  Head 'Remove what The Holdout installer added'
   if (-not (Test-Path $RecordFile)) { Say 'Nothing to remove: this installer has no record of installing anything here.'; exit 0 }
   Say 'Your kept models are never touched. Only things this installer made are removed (the start file, the guide, links, its Pi settings), and only if you say yes.'
   foreach ($l in $Record.links) { if (Ask "Remove the keep skill link at $l ?") { Act "remove $l" { cmd /c rmdir "$l" } | Out-Null } }
   foreach ($f in $Record.files) { if ((Test-Path $f) -and (Ask "Remove $f ?")) { Act "remove $f" { Remove-Item -Force $f } | Out-Null } }
-  # Take out only what The Keep added to Pi's settings, so changes made since then survive.
+  # Take out only what The Holdout added to Pi's settings, so changes made since then survive.
   $mp = Join-Path $PiDir 'models.json'; $sp = Join-Path $PiDir 'settings.json'
   $m = $null; $cur = $null; $mOk = $true; $sOk = $true
   try { if (Test-Path $mp) { $m = Get-Content $mp -Raw -Encoding UTF8 | ConvertFrom-Json } } catch { $mOk = $false }
@@ -140,10 +143,10 @@ if ($Uninstall) {
   if (-not $mOk -or -not $sOk) {
     $which = @(); if (-not $mOk) { $which += 'models.json' }; if (-not $sOk) { $which += 'settings.json' }
     Bad "Pi's $($which -join ' and ') has comments or other things this script cannot read safely, so it is left as it is."
-    if (-not $sOk) { Info "If Pi still points at The Keep's model, type /model in Pi and choose another one." }
+    if (-not $sOk) { Info "If Pi still points at The Holdout's model, type /model in Pi and choose another one." }
   }
-  if (($ours.Count -or $ourDefault) -and (Ask "Remove The Keep's model from Pi's settings? (anything else in them stays as it is)")) {
-    Act "remove The Keep's entries from Pi's settings" {
+  if (($ours.Count -or $ourDefault) -and (Ask "Remove The Holdout's model from Pi's settings? (anything else in them stays as it is)")) {
+    Act "remove The Holdout's entries from Pi's settings" {
       if ($ours.Count) {
         foreach ($n in $ours) { $m.providers.PSObject.Properties.Remove($n) }
         $m | ConvertTo-Json -Depth 10 | Set-Content -Path $mp -Encoding UTF8
@@ -152,7 +155,7 @@ if ($Uninstall) {
         $before = $Record.backups | Where-Object { $_ -like "$sp.keep-backup-*" } | Sort-Object | Select-Object -First 1
         $old = $null
         if ($before -and (Test-Path $before)) { try { $old = Get-Content $before -Raw -Encoding UTF8 | ConvertFrom-Json } catch { $old = $null } }
-        # A backup from a repeat run can already hold The Keep's own default: never put that back.
+        # A backup from a repeat run can already hold The Holdout's own default: never put that back.
         $restore = $old -and $old.PSObject.Properties['defaultProvider'] -and ("$($old.defaultProvider)" -notlike 'keep-*')
         foreach ($k in 'defaultProvider', 'defaultModel') {
           if ($restore -and $old.PSObject.Properties[$k]) { $cur | Add-Member -NotePropertyName $k -NotePropertyValue $old.$k -Force }
@@ -174,9 +177,23 @@ if ($Uninstall) {
 }
 
 # ---------------------------------------------------------------- 1. hello
-Head "The Keep installer $InstallerVersion"
+$Sign = @(
+  '+-----------------------------------------------------------------------------+',
+  '|                                                                             |',
+  '|   _____  _   _  _____     _   _   ___   _      ____    ___   _   _  _____   |',
+  '|  |_   _|| | | || ____|   | | | | / _ \ | |    |  _ \  / _ \ | | | ||_   _|  |',
+  '|    | |  | |_| ||  _|     | |_| || | | || |    | | | || | | || | | |  | |    |',
+  '|    | |  |  _  || |___    |  _  || |_| || |___ | |_| || |_| || |_| |  | |    |',
+  '|    |_|  |_| |_||_____|   |_| |_| \___/ |_____||____/  \___/  \___/   |_|    |',
+  '|                                                                             |',
+  '|                Anything you take from The Holdout, you keep.                |',
+  '+-----------------------------------------------------------------------------+'
+)
+Write-Host ''
+foreach ($l in $Sign) { Write-Host $l -ForegroundColor Cyan }
+Head "The Holdout installer $InstallerVersion"
 Say 'This sets up an AI that runs on your own computer and that nobody can take away:'
-Say '  an engine to run models, the Pi agent, The Keep skills, and a first model sized for this PC.'
+Say '  an engine to run models, the Pi agent, The Holdout skills, and a first model sized for this PC.'
 Say 'It checks what you already have first, and asks before every install or change.'
 Say 'Time: 10 to 60 minutes, mostly the model download. Cost: free. Log file:'
 Say "  $LogFile"
@@ -204,8 +221,8 @@ $NodeOk = $NodeVer -match '^v(\d+)' -and [int]$Matches[1] -ge 18
 $GitOk = Has 'git'
 $PiOk = Has 'pi'
 $PiList = if ($PiOk) { & pi list 2>$null | Out-String } else { '' }
-$KeepPkgOk = $PiList -match 'Daeliel/the-keep'
-$KeepSource = @($PiList -split "`r?`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ -match 'Daeliel/the-keep' }) | Select-Object -First 1
+$KeepPkgOk = $PiList -match 'Daeliel/(holdout|the-keep)'
+$KeepSource = @($PiList -split "`r?`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ -match 'Daeliel/(holdout|the-keep)' }) | Select-Object -First 1
 $PiClientOk = $PiList -match 'pi-client'
 $LmsExe = LmsPath
 $LmStudioOk = [bool]$LmsExe -or (Test-Path "$env:LOCALAPPDATA\Programs\LM Studio\LM Studio.exe")
@@ -234,7 +251,7 @@ Say (Row 'LM Studio' $(if ($LmStudioOk) { 'yes' } else { 'no' }) $(if ($LmStudio
 Say (Row 'Ollama' $(if ($OllamaOk) { 'yes' } else { 'no' }) $(if ($OllamaOk) { 'keep yours' } else { 'optional' }))
 if ($Others) { Say (Row 'Other engines' ($Others -join ', ') 'keep yours') }
 Say (Row 'Pi agent' $(if ($PiOk) { 'yes' } else { 'no' }) $(if ($PiOk) { 'keep yours' } else { 'install (recommended)' }))
-Say (Row 'The Keep skills' $(if ($KeepPkgOk) { 'yes' } else { 'no' }) $(if ($KeepPkgOk) { 'update' } else { 'install' }))
+Say (Row 'The Holdout skills' $(if ($KeepPkgOk) { 'yes' } else { 'no' }) $(if ($KeepPkgOk) { 'update' } else { 'install' }))
 Say (Row 'pi-client guardrails' $(if ($PiClientOk) { 'yes' } else { 'no' }) $(if ($PiClientOk) { 'keep yours' } else { 'install (recommended)' }))
 if ($Agents) { Say (Row 'Other agents' ($Agents -join ', ') 'add the keep skill') }
 Say (Row 'Models already here' "$ModelCount" 'kept as they are')
@@ -243,8 +260,8 @@ Say (Row 'Models already here' "$ModelCount" 'kept as they are')
 # ---------------------------------------------------------------- 3. choices
 Head 'Your choices'
 $Plan = [ordered]@{}
-if (-not $NodeOk) { if (Ask 'Install Node.js? Pi and The Keep need it.') { $Plan.node = $true } else { Bad 'Without Node.js, Pi cannot run. The keep skill will fall back to step-by-step instructions.' } }
-if (-not $GitOk) { if (Ask 'Install Git? Pi uses it to install The Keep.') { $Plan.git = $true } }
+if (-not $NodeOk) { if (Ask 'Install Node.js? Pi and The Holdout need it.') { $Plan.node = $true } else { Bad 'Without Node.js, Pi cannot run. The keep skill will fall back to step-by-step instructions.' } }
+if (-not $GitOk) { if (Ask 'Install Git? Pi uses it to install The Holdout.') { $Plan.git = $true } }
 
 $Engine = $null
 if ($LmStudioOk -and $OllamaOk) {
@@ -256,14 +273,14 @@ if ($LmStudioOk -and $OllamaOk) {
   if (Ask 'Use your Ollama to run models?') { $Engine = 'ollama' }
 }
 if (-not $Engine) {
-  if ($Others) { Say "  Your $($Others -join ', ') can run the models The Keep downloads (GGUF files). Pi works best with LM Studio or Ollama, so the installer can add one alongside." }
+  if ($Others) { Say "  Your $($Others -join ', ') can run the models The Holdout downloads (GGUF files). Pi works best with LM Studio or Ollama, so the installer can add one alongside." }
   if (-not $LmStudioOk -and (Ask 'Install LM Studio? (recommended: an app with a window, and models are linked from your archive with no second copy)')) { $Plan.lmstudio = $true; $Engine = 'lmstudio' }
   elseif (-not $OllamaOk -and (Ask 'Install Ollama instead? (no app window; keeps its own copy of each model)' $false)) { $Plan.ollama = $true; $Engine = 'ollama' }
-  else { Bad 'No engine: The Keep can still archive models, but Pi will have no model to think with.' }
+  else { Bad 'No engine: The Holdout can still archive models, but Pi will have no model to think with.' }
 }
 
 $WantPi = $PiOk
-if (-not $PiOk) { $WantPi = Ask 'Install the Pi agent? (recommended: it runs The Keep skills on your own model)' ; if ($WantPi) { $Plan.pi = $true } }
+if (-not $PiOk) { $WantPi = Ask 'Install the Pi agent? (recommended: it runs The Holdout skills on your own model)' ; if ($WantPi) { $Plan.pi = $true } }
 if ($WantPi -and -not $PiClientOk) { if (Ask 'Add pi-client guardrails? (recommended: they stop an agent from looping, faking results or breaking things)') { $Plan.piclient = $true } }
 $Plan.keep = $WantPi
 $AgentLinks = @()
@@ -291,7 +308,7 @@ if ($Plan.git) { Info 'Install Git (Windows asks for permission)' }
 if ($Plan.lmstudio) { Info 'Install LM Studio' }
 if ($Plan.ollama) { Info 'Install Ollama' }
 if ($Plan.pi) { Info 'Install the Pi agent (npm package @earendil-works/pi-coding-agent)' }
-if ($Plan.keep) { Info "Install or update The Keep skills ($Repo)" }
+if ($Plan.keep) { Info "Install or update The Holdout skills ($Repo)" }
 if ($Plan.piclient) { Info 'Install pi-client guardrails' }
 foreach ($a in $AgentLinks) { Info "Add the keep skill to $a" }
 Info "Archive: $Archive   Second copy: $Second"
@@ -340,8 +357,8 @@ if (-not $HaveWinget -and ($Plan.node -or $Plan.git -or $Plan.lmstudio -or $Plan
   } else {
     foreach ($k in 'node', 'git', 'lmstudio', 'ollama') { $Plan.Remove($k) }
     if (-not $NodeOk) {
-      # Pi, The Keep skills and the model step all run on Node.js, so nothing useful is left to set up.
-      Bad 'Without winget the installer cannot install Node.js 18 or newer, and Pi, The Keep and the model download all need it.'
+      # Pi, The Holdout skills and the model step all run on Node.js, so nothing useful is left to set up.
+      Bad 'Without winget the installer cannot install Node.js 18 or newer, and Pi, The Holdout and the model download all need it.'
       Info 'Install Node.js LTS from https://nodejs.org (and Git from https://git-scm.com), then run this installer again.'
       exit 1
     }
@@ -350,10 +367,10 @@ if (-not $HaveWinget -and ($Plan.node -or $Plan.git -or $Plan.lmstudio -or $Plan
       $skipClient = $Plan.piclient
       foreach ($k in 'keep', 'piclient') { $Plan.Remove($k) }
       if ($KeepPkgOk) {
-        Info 'Updating The Keep skills needs Git, so the update is skipped. The version you have keeps working.'
+        Info 'Updating The Holdout skills needs Git, so the update is skipped. The version you have keeps working.'
         if ($skipClient) { Info 'pi-client guardrails also install through Git, so they are skipped too. Install Git from https://git-scm.com and run this installer again to add them.' }
       }
-      else { Info 'The Keep skills and pi-client install through Git, so they are skipped too. Install Git from https://git-scm.com and run this installer again to add them.' }
+      else { Info 'The Holdout skills and pi-client install through Git, so they are skipped too. Install Git from https://git-scm.com and run this installer again to add them.' }
     }
     if (-not $LmStudioOk -and -not $OllamaOk) { $Engine = $null; $ConfigurePi = $false }
   }
@@ -381,15 +398,16 @@ if ($Plan.pi) {
   RefreshPath
 }
 if ($Plan.keep) {
-  if ($KeepPkgOk) { Act "update The Keep skills ($KeepSource)" { & pi update $KeepSource | Out-Host; if ($LASTEXITCODE) { throw 'pi update failed' } } | Out-Null }
-  elseif (Act 'install The Keep skills' { & pi install 'git:github.com/Daeliel/the-keep' | Out-Host; if ($LASTEXITCODE) { throw 'pi install failed' } }) { Remember 'pi_packages' 'git:github.com/Daeliel/the-keep' }
+  if ($KeepPkgOk) { Act "update The Holdout skills ($KeepSource)" { & pi update $KeepSource | Out-Host; if ($LASTEXITCODE) { throw 'pi update failed' } } | Out-Null }
+  elseif (Act 'install The Holdout skills' { & pi install 'git:github.com/Daeliel/holdout' | Out-Host; if ($LASTEXITCODE) { throw 'pi install failed' } }) { Remember 'pi_packages' 'git:github.com/Daeliel/holdout' }
 }
 if ($Plan.piclient) {
   if (Act 'install pi-client guardrails' { & pi install 'git:github.com/Daeliel/pi-client' | Out-Host; if ($LASTEXITCODE) { throw 'pi install failed' } }) { Remember 'pi_packages' 'git:github.com/Daeliel/pi-client' }
 }
 foreach ($a in $AgentLinks) {
   $target = if ($a -eq 'Claude Code') { Join-Path $HOME '.claude\skills\keep' } else { Join-Path $HOME '.agents\skills\keep' }
-  $source = Join-Path $PiDir 'git\github.com\Daeliel\the-keep\skills\models\keep'
+  $source = Join-Path $PiDir 'git\github.com\Daeliel\holdout\skills\models\keep'
+  if (-not (Test-Path $source)) { $source = Join-Path $PiDir 'git\github.com\Daeliel\the-keep\skills\models\keep' }
   if (-not (Test-Path $source)) { $source = Join-Path $RepoRoot 'skills\models\keep' }
   if (Test-Path $target) { Good "$a already has the keep skill"; continue }
   if (Act "add the keep skill to $a" { New-Item -ItemType Directory -Force -Path (Split-Path $target) | Out-Null; cmd /c mklink /J "$target" "$source" | Out-Null; if (-not (Test-Path $target)) { throw 'could not create the link' } }) { Remember 'links' $target }
@@ -503,8 +521,8 @@ if ($ConfigurePi -and $ModelId) {
     }
     if (-not $models.providers) { $models | Add-Member -NotePropertyName providers -NotePropertyValue ([pscustomobject]@{}) -Force }
     $provider = [pscustomobject]@{
-      name = 'The Keep (local)'; baseUrl = $BaseUrl; api = 'openai-completions'; apiKey = $(if ($Engine -eq 'ollama') { 'ollama' } else { 'lm-studio' })
-      models = @([pscustomobject]@{ id = $ModelId; name = "$($Model.repo) (The Keep starter)"; contextWindow = 32768; maxTokens = 8192; reasoning = $true })
+      name = 'The Holdout (local)'; baseUrl = $BaseUrl; api = 'openai-completions'; apiKey = $(if ($Engine -eq 'ollama') { 'ollama' } else { 'lm-studio' })
+      models = @([pscustomobject]@{ id = $ModelId; name = "$($Model.repo) (The Holdout starter)"; contextWindow = 32768; maxTokens = 8192; reasoning = $true })
     }
     $models.providers | Add-Member -NotePropertyName $ProviderName -NotePropertyValue $provider -Force
     $models | ConvertTo-Json -Depth 10 | Set-Content -Path $mp -Encoding UTF8
@@ -520,7 +538,7 @@ if ($ConfigurePi -and $ModelId) {
 
 # ---------------------------------------------------------------- 8. start script and shortcut
 $StartBat = Join-Path $Archive 'Start my AI.bat'
-$lines = @('@echo off', 'rem Starts your local AI and opens Pi. Made by The Keep installer.')
+$lines = @('@echo off', 'rem Starts your local AI and opens Pi. Made by The Holdout installer.')
 if ($Engine -eq 'lmstudio') {
   # %USERPROFILE% instead of the literal path: the .bat is ASCII and user names can have other letters.
   $lmsBat = LmsPath; if (-not $lmsBat) { $lmsBat = Join-Path $HOME '.lmstudio\bin\lms.exe' }
@@ -556,7 +574,7 @@ else {
   Check 'Git' (Has 'git') 'git is not on the PATH'
   if ($WantPi) {
     Check 'Pi agent' (Has 'pi') 'pi is not on the PATH; open a new window and try "pi"'
-    Check 'The Keep skills in Pi' ((& pi list 2>$null | Out-String) -match 'Daeliel/the-keep') 'run: pi install git:github.com/Daeliel/the-keep'
+    Check 'The Holdout skills in Pi' ((& pi list 2>$null | Out-String) -match 'Daeliel/(holdout|the-keep)') 'run: pi install git:github.com/Daeliel/holdout'
   }
   $v = Keep @('version'); Check "keep script $($v.installed)" ([bool]$v.ok) 'the keep script did not answer'
   if ($ModelId) {
@@ -585,7 +603,7 @@ $Guide = Join-Path $Archive 'Start here.md'
 $guideText = @"
 # Your own AI: start here
 
-Set up by The Keep installer $InstallerVersion on $(Get-Date -Format 'yyyy-MM-dd').
+Set up by The Holdout installer $InstallerVersion on $(Get-Date -Format 'yyyy-MM-dd').
 
 ## Start it
 Double-click **Start my AI**$(if ($Shortcut) { ' on your desktop, or' } else { ' in' }) ``$StartBat``. It $(if ($Engine) { 'starts ' + (EngineName $Engine) + ' and ' } else { '' })opens Pi.
@@ -602,7 +620,7 @@ Your first model: $(if ($Model) { "$($Model.repo), $(Num $Model.size_gb) GB" } e
 - Installer log: $LogFile
 
 ## Keep it up to date
-- The Keep skills: ``pi update git:github.com/Daeliel/the-keep``
+- The Holdout skills: ``pi update git:github.com/Daeliel/holdout``
 - New model picks need no update: Pi reads them fresh every time.
 
 ## Remove it
