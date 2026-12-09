@@ -73,6 +73,7 @@ The skills follow the open [Agent Skills](https://agentskills.io/specification) 
 - `lab/` everything else
 - `tests/` automated tests for the scripts (`npm test`)
 - `picks/` the models recommended in the newsletter, newest first ([PICKS.md](picks/PICKS.md))
+- [PROMISES.md](PROMISES.md) every promise made in the newsletter, when I check it next, and whether I kept it
 
 ## Disclaimer
 
