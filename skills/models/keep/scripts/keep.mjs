@@ -19,7 +19,7 @@
 //   status [--dest DIR]             progress of the running job
 //   copy <repo>                     copy a kept model to the second-copy folder, in the background
 //   record <repo>                   save the record: DOWNLOADED.txt and a MANIFEST.md row
-//   register <repo> [--engine E]    make a kept model show up in Ollama, LM Studio, llama.cpp or MLX
+//   register <repo> [--engine E]    make a kept model show up in an engine: ollama, lmstudio, llama.cpp or mlx
 //   help                            this list
 //   version                         is a newer version of The Keep out?
 
@@ -32,7 +32,7 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 
-const VERSION = '0.5.1';
+const VERSION = '0.5.2';
 const HF = (process.env.KEEP_HF_BASE || 'https://huggingface.co').replace(/\/$/, '');
 const PICKS_URL = process.env.KEEP_PICKS_URL || 'https://raw.githubusercontent.com/Daeliel/the-keep/main/picks/PICKS.md';
 const VERSION_URL = process.env.KEEP_VERSION_URL || 'https://raw.githubusercontent.com/Daeliel/the-keep/main/package.json';
@@ -689,7 +689,8 @@ const commands = {
   async register({ pos, opt }) {
     const s = needSettings();
     const job = needKept(s, pos, opt, 'register');
-    const engine = String(opt.engine && opt.engine !== true ? opt.engine : s.engine || '').toLowerCase();
+    let engine = String(opt.engine && opt.engine !== true ? opt.engine : s.engine || '').toLowerCase();
+    if (engine === 'lm' && /^studio$/i.test(pos[1] || '')) engine = 'lm studio';
     const ggufs = job.files.filter(f => f.path.endsWith('.gguf')).map(f => path.join(job.dest, f.path));
     const [owner, repoName] = job.repo.split('/');
     if (/ollama/.test(engine)) {
@@ -715,7 +716,7 @@ const commands = {
       child.unref();
       return out({ ok: true, engine: 'ollama', name, background: true, say: `Adding it to Ollama as ${name}. Ollama keeps its own copy, so this uses another ${fmtGB(size)} GB on its drive and takes a few minutes for big models. Follow it with status.` });
     }
-    if (/lm ?studio|lms/.test(engine)) {
+    if (/^lm$|^lms$|lm[ -]?studio/.test(engine)) {
       if (!ggufs.length) return out({ ok: false, say: 'LM Studio needs a GGUF file here, and this model was kept in another format.' });
       if (run('lms', ['version']) === null) return out({ ok: false, say: 'LM Studio\'s lms command was not found. Open LM Studio once, then run register again.' });
       let how = null, already = false;

@@ -11,7 +11,7 @@ description: >-
   when the user worries about models, licenses or download sites changing or disappearing.
 license: MIT
 metadata:
-  version: "0.5.1"
+  version: "0.5.2"
 ---
 
 # Keep your AI
@@ -52,7 +52,7 @@ Every command prints one JSON object. **Show the user its `say` field exactly as
 | `status` | Progress of the running download or copy, and the checksum result |
 | `copy <repo>` | Copies a kept model to the second-copy folder and checks it |
 | `record <repo>` | Writes DOWNLOADED.txt and the MANIFEST.md row |
-| `register <repo> [--engine NAME]` | Makes a kept model show up in an engine: the saved one, or the one named with `--engine` (ollama, lm studio, llama.cpp, mlx) |
+| `register <repo> [--engine NAME]` | Makes a kept model show up in an engine: the saved one, or the one named with `--engine` (`ollama`, `lmstudio`, `llama.cpp`, `mlx`) |
 | `help` | Lists every command and option |
 | `version` | Says whether a newer version of The Keep is out |
 

@@ -12,3 +12,7 @@ Thumbs.db
 .tmp/
 AGENTS.md
 nul
+
+# Local release helper
+ship.bat
+.ship-message

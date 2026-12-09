@@ -282,6 +282,10 @@ check('Ollama: a second register says it is already there', /already in Ollama/.
 (await keep('settings', '--set', 'engine=lm studio'));
 r = (await keep('register', 'Qwen/Qwen3-0.6B-GGUF'));
 check('LM Studio: linked with a hard link, no second copy', r.ok && r.linked === 'hard-link' && /Qwen\/Qwen3-0\.6B-GGUF/.test(r.say), r);
+for (const spelling of [['lmstudio'], ['lm-studio'], ['lm', 'studio']]) {
+  const rr = (await keep('register', 'Qwen/Qwen3-0.6B-GGUF', '--engine', ...spelling));
+  check(`LM Studio: --engine ${spelling.join(' ')} is understood`, rr.ok && rr.engine === 'lm studio', rr);
+}
 r = (await keepWith({ FAKE_LMS_NO_HARDLINK: '1' }, 'register', 'Qwen/Qwen3-0.6B-GGUF'));
 check('LM Studio: falls back to a symbolic link', r.ok && r.linked === 'symbolic-link', r);
 r = (await keep('register', 'Qwen/Qwen3-0.6B-GGUF', '--engine', 'ollama'));
