@@ -11,7 +11,7 @@
 param([switch]$DryRun, [switch]$Uninstall)
 
 $ErrorActionPreference = 'Continue'
-$InstallerVersion = '0.7.1'
+$InstallerVersion = '0.7.2'
 $Repo = 'https://github.com/Daeliel/the-keep'
 $Issues = 'https://github.com/Daeliel/the-keep/issues/new?template=skill-problem.md'
 $KeepHome = Join-Path $HOME '.the-keep'
@@ -117,7 +117,7 @@ function FollowJob([string]$label) {
     if ($st.state -ne $lastState -or $pct -ge $lastPct + 5 -or ($now - $lastAt).TotalSeconds -ge 60) {
       Info $st.say; $lastPct = $pct; $lastState = $st.state; $lastAt = $now
     }
-    if ($st.state -in @('done', 'failed', 'mismatch')) { if ($st.say -ne $null -and $lastAt -ne $now) { Info $st.say }; return $st }
+    if ($st.state -in @('done', 'failed', 'mismatch')) { return $st }
     if ($st.state -ne 'starting' -and -not $st.running) { return $st }
     Start-Sleep -Seconds 15
   }
@@ -132,15 +132,17 @@ if ($Uninstall) {
   foreach ($f in $Record.files) { if ((Test-Path $f) -and (Ask "Remove $f ?")) { Act "remove $f" { Remove-Item -Force $f } | Out-Null } }
   # Take out only what The Keep added to Pi's settings, so changes made since then survive.
   $mp = Join-Path $PiDir 'models.json'; $sp = Join-Path $PiDir 'settings.json'
-  $m = $null; $cur = $null; $readable = $true
-  try { if (Test-Path $mp) { $m = Get-Content $mp -Raw -Encoding UTF8 | ConvertFrom-Json } } catch { $readable = $false }
-  try { if (Test-Path $sp) { $cur = Get-Content $sp -Raw -Encoding UTF8 | ConvertFrom-Json } } catch { $readable = $false }
+  $m = $null; $cur = $null; $mOk = $true; $sOk = $true
+  try { if (Test-Path $mp) { $m = Get-Content $mp -Raw -Encoding UTF8 | ConvertFrom-Json } } catch { $mOk = $false }
+  try { if (Test-Path $sp) { $cur = Get-Content $sp -Raw -Encoding UTF8 | ConvertFrom-Json } } catch { $sOk = $false }
   $ours = @(); if ($m -and $m.providers) { $ours = @('keep-lmstudio', 'keep-ollama' | Where-Object { $m.providers.PSObject.Properties[$_] }) }
   $ourDefault = $cur -and ("$($cur.defaultProvider)" -like 'keep-*')
-  if (-not $readable) {
-    Bad "Pi's settings have comments or other things this script cannot read safely, so they were left as they are."
-    Info "If Pi still points at The Keep's model, type /model in Pi and choose another one."
-  } elseif (($ours.Count -or $ourDefault) -and (Ask "Remove The Keep's model from Pi's settings? (anything else in them stays as it is)")) {
+  if (-not $mOk -or -not $sOk) {
+    $which = @(); if (-not $mOk) { $which += 'models.json' }; if (-not $sOk) { $which += 'settings.json' }
+    Bad "Pi's $($which -join ' and ') has comments or other things this script cannot read safely, so it is left as it is."
+    if (-not $sOk) { Info "If Pi still points at The Keep's model, type /model in Pi and choose another one." }
+  }
+  if (($ours.Count -or $ourDefault) -and (Ask "Remove The Keep's model from Pi's settings? (anything else in them stays as it is)")) {
     Act "remove The Keep's entries from Pi's settings" {
       if ($ours.Count) {
         foreach ($n in $ours) { $m.providers.PSObject.Properties.Remove($n) }
@@ -161,6 +163,7 @@ if ($Uninstall) {
     } | Out-Null
   }
   foreach ($mod in $Record.ps_modules) {
+    if ($mod -eq 'NuGet provider') { Info 'The NuGet package source added for the winget setup stays: other PowerShell tools share it, and it is harmless.'; continue }
     if ((Get-Module -ListAvailable $mod) -and (Ask "Remove the PowerShell module $mod that was added to set up winget? (winget itself stays)" $false)) { Act "remove module $mod" { Uninstall-Module $mod -AllVersions -Force -ErrorAction Stop } | Out-Null }
   }
   foreach ($p in $Record.pi_packages) { if ((Has 'pi') -and (Ask "Remove the Pi package $p ?")) { Act "pi remove $p" { & pi remove $p | Out-Host } | Out-Null } }
@@ -317,12 +320,15 @@ if (-not $HaveWinget -and ($Plan.node -or $Plan.git -or $Plan.lmstudio -or $Plan
         try {
           # Older Windows 10 builds do not use TLS 1.2 by default, which the PowerShell Gallery needs.
           [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-          Install-PackageProvider -Name NuGet -MinimumVersion 2.8.5.201 -Scope CurrentUser -Force -ErrorAction Stop | Out-Null
+          if (-not (Get-PackageProvider -ListAvailable -Name NuGet -ErrorAction SilentlyContinue)) {
+            Install-PackageProvider -Name NuGet -MinimumVersion 2.8.5.201 -Scope CurrentUser -Force -ErrorAction Stop | Out-Null
+            Remember 'ps_modules' 'NuGet provider'; SaveRecord
+          }
           Install-Module -Name Microsoft.WinGet.Client -Scope CurrentUser -Force -Repository PSGallery -ErrorAction Stop | Out-Null
           Remember 'ps_modules' 'Microsoft.WinGet.Client'; SaveRecord
           Import-Module Microsoft.WinGet.Client -ErrorAction Stop
           Repair-WinGetPackageManager -Force -Latest -ErrorAction Stop | Out-Null
-        } catch { Info "Microsoft's repair tool could not finish (it said: $($_.Exception.Message.Split([Environment]::NewLine)[0]))." }
+        } catch { Info "Microsoft's repair tool could not finish (it said: $($_.Exception.Message.Split([Environment]::NewLine)[0].TrimEnd('.')))." }
         for ($i = 0; $i -lt 5 -and -not $HaveWinget; $i++) { RefreshPath; $HaveWinget = Has 'winget'; if (-not $HaveWinget) { Start-Sleep -Seconds 2 } }
       }
       if ($HaveWinget) { Good 'winget is ready' }
@@ -332,8 +338,23 @@ if (-not $HaveWinget -and ($Plan.node -or $Plan.git -or $Plan.lmstudio -or $Plan
       }
     }
   } else {
-    Bad 'Without winget the installer cannot install apps, so it skips those and sets up the rest.'
     foreach ($k in 'node', 'git', 'lmstudio', 'ollama') { $Plan.Remove($k) }
+    if (-not $NodeOk) {
+      # Pi, The Keep skills and the model step all run on Node.js, so nothing useful is left to set up.
+      Bad 'Without winget the installer cannot install Node.js 18 or newer, and Pi, The Keep and the model download all need it.'
+      Info 'Install Node.js LTS from https://nodejs.org (and Git from https://git-scm.com), then run this installer again.'
+      exit 1
+    }
+    Bad 'Without winget the installer cannot install apps, so it skips those and sets up the rest.'
+    if (-not (Has 'git') -and ($Plan.keep -or $Plan.piclient)) {
+      $skipClient = $Plan.piclient
+      foreach ($k in 'keep', 'piclient') { $Plan.Remove($k) }
+      if ($KeepPkgOk) {
+        Info 'Updating The Keep skills needs Git, so the update is skipped. The version you have keeps working.'
+        if ($skipClient) { Info 'pi-client guardrails also install through Git, so they are skipped too. Install Git from https://git-scm.com and run this installer again to add them.' }
+      }
+      else { Info 'The Keep skills and pi-client install through Git, so they are skipped too. Install Git from https://git-scm.com and run this installer again to add them.' }
+    }
     if (-not $LmStudioOk -and -not $OllamaOk) { $Engine = $null; $ConfigurePi = $false }
   }
 }
@@ -411,10 +432,11 @@ else {
       Say "  You can add the other one later: in Pi, say keep $(($st.repo -split '/')[-1])"
       while ($true) {
         $pickSF = (AskText 'Which do you want? (faster or smarter)' 'faster').ToLower()
+        # Tier names first: 'small' must not be read as 'smarter', nor 'floor' as 'faster'.
+        if ($pickSF -in @('large', 'mid', 'small', 'floor')) { $defTier = $pickSF; break }
         if ($pickSF -match '^f') { $defTier = $st.faster.tier; break }
         if ($pickSF -match '^s') { $defTier = $st.tier; break }
-        if ($pickSF -in @('large', 'mid', 'small', 'floor')) { $defTier = $pickSF; break }
-        Say '  Please type faster or smarter.'
+        Say '  Please type faster or smarter (or a tier name: large, mid, small, floor).'
       }
     }
     $validTiers = @($st.tiers | Where-Object { $_.fit -ne 'too big' } | ForEach-Object { $_.tier })

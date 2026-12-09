@@ -33,7 +33,7 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 
-const VERSION = '0.7.1';
+const VERSION = '0.7.2';
 const HF = (process.env.KEEP_HF_BASE || 'https://huggingface.co').replace(/\/$/, '');
 const PICKS_URL = process.env.KEEP_PICKS_URL || 'https://raw.githubusercontent.com/Daeliel/the-keep/main/picks/PICKS.md';
 const VERSION_URL = process.env.KEEP_VERSION_URL || 'https://raw.githubusercontent.com/Daeliel/the-keep/main/package.json';
@@ -71,11 +71,18 @@ function fmtGB(bytes) { return (bytes / GB).toFixed(1); }
 function memLabel(decimalGB) { return `${Math.round(decimalGB * GB / 2 ** 30)} GB`; }
 function fromMarketed(gbSold) { return gb(Number(gbSold) * 2 ** 30); }
 function norm(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9]/g, ''); }
+// Rounded on purpose: Hugging Face speeds swing a lot, and a jumpy exact number reads as broken.
 function fmtLeft(sec) {
   if (!isFinite(sec) || sec < 0) return 'unknown time';
-  if (sec < 90) return `about ${Math.round(sec)} s`;
-  if (sec < 5400) return `about ${Math.round(sec / 60)} min`;
-  return `about ${(sec / 3600).toFixed(1)} h`;
+  if (sec < 60) return 'less than a minute';
+  const min = sec / 60;
+  if (min < 3) return 'about 2 min';
+  if (min < 7.5) return 'about 5 min';
+  if (min < 15) return 'about 10 min';
+  if (min < 25) return 'about 20 min';
+  if (min < 45) return 'about 30 min';
+  if (min < 90) return 'about an hour';
+  return `about ${Math.round(min / 30) / 2} h`;
 }
 function parseArgs(argv) {
   const pos = []; const opt = {};
@@ -711,7 +718,8 @@ const commands = {
     let say;
     if (verb) {
       say = `${verb} ${label}: ${fmtGB(p.done)} of ${fmtGB(p.total)} GB (${pct}%)`;
-      if (p.speed > 0) say += `, ${Math.round(p.speed / 1e6)} MB/s, ${fmtLeft((p.total - p.done) / p.speed)} left`;
+      // Big files: no time estimate until 10% is done, because early speeds are not yet a fair guide.
+      if (p.speed > 0) say += `, ${Math.round(p.speed / 1e6)} MB/s, ` + (pct < 10 && p.total > 1e9 ? 'working out the time left' : `${fmtLeft((p.total - p.done) / p.speed)} left`);
       const idle = Date.now() - (p.moved_at || job.updated_at || job.started_at);
       if (!running && job.state !== 'starting') say += `. The job has stopped. Run the same ${job.kind} command again to resume.`;
       else if (idle > 300000) say += `. No progress for ${Math.round(idle / 60000)} min, so it looks stalled.${job.note ? ` Last note: ${job.note}.` : ''}`;

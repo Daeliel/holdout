@@ -320,7 +320,7 @@ r = (await keep('download', 'Qwen/Qwen3-0.6B-GGUF', '--file', r.choice.file, '--
 check('download starts in the background', r.ok && r.pid > 0, r);
 const lines = []; let st;
 for (let i = 0; i < 120; i++) { await sleep(500); st = (await keep('status')); lines.push(st.say); if (!['starting', 'downloading', 'checking'].includes(st.state)) break; }
-check('status shows a progress line with speed and time left', lines.some(l => /^Downloading Qwen3-0\.6B-Q8_0\.gguf: \d+\.\d of 0\.0 GB \(\d+%\), \d+ MB\/s, about \d+ s left$/.test(l) || /^Downloading Qwen3-0\.6B-Q8_0\.gguf: .* MB\/s, about/.test(l)), lines.slice(0, 6));
+check('status shows a progress line with speed and time left', lines.some(l => /^Downloading Qwen3-0\.6B-Q8_0\.gguf: \d+\.\d of 0\.0 GB \(\d+%\), \d+ MB\/s, (about .+|less than a minute) left$/.test(l) || /^Downloading Qwen3-0\.6B-Q8_0\.gguf: .* MB\/s, (about|less than)/.test(l)), lines.slice(0, 6));
 check('survives a dropped connection and finishes (resume)', st.state === 'done' && flakyServed, st);
 check('checksum matches Hugging Face and the newsletter', /matches Hugging Face and the newsletter/.test(st.say), st.say);
 const dest = path.join(archive, 'Qwen3-0.6B-GGUF');

@@ -2,6 +2,14 @@
 
 New kits and changes, newest first.
 
+## 0.7.2 (2026-12-09)
+
+- Typing small or floor at the faster-or-smarter question now picks that model, instead of being read as smarter or faster.
+- Saying no to winget on a PC without Node.js stops with a clear next step, instead of a chain of errors. Without Git, The Keep skills and pi-client are skipped with a note.
+- Uninstall cleans Pi's models.json even when settings.json can't be read, and the other way round.
+- The installer records the NuGet package source it adds for the winget setup, and uninstall explains why it stays.
+- Time-left estimates are rounded (about 5, 10, 20, 30 min) and hidden until a big download is 10% done, so they no longer jump around.
+
 ## 0.7.1 (2026-12-09)
 
 - A dry run no longer changes your settings file. Older settings are converted in memory and saved only on your next real change.
