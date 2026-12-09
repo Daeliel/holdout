@@ -42,3 +42,19 @@ The skill depends on this layout, so every entry follows it exactly:
 - license_url: https://huggingface.co/dealignai/Qwen4-35B-A3B-UNCENSORED-GGUF/blob/main/LICENSE
 - status: active
 - piece: https://read.juricadujmovic.com
+
+### small
+
+- repo: HauhauCS/Qwen3.5-9B-Uncensored-HauhauCS-Aggressive
+- file: Qwen3.5-9B-Uncensored-HauhauCS-Aggressive-Q4_K_M.gguf
+- commit: 0a41c68809d375475f954be12ba7c40efa56c2a9
+- sha256: 2ca636d9e81d3d23ca9b60c234fe185d30ec082eeba69ce770fdb0c76559a4f5
+- size_gb: 5.6
+- min_gpu_gb: 8
+- min_mac_gb: 16
+- fits_on: 8 GB graphics card, 16 GB Mac, or 16 GB laptop without a graphics card (slower)
+- aliases: qwen3.5 9b, qwen 3.5 9b, qwen3.5 9b uncensored, qwen 9b uncensored, small uncensored qwen, hauhau qwen
+- license: Apache 2.0
+- license_url: https://huggingface.co/HauhauCS/Qwen3.5-9B-Uncensored-HauhauCS-Aggressive
+- status: active
+- piece: https://read.juricadujmovic.com
