@@ -41,6 +41,44 @@ const repos = {
 };
 const picksMd = `# Model picks
 
+## starters
+
+### large
+
+- repo: test/Large-GGUF
+- file: Large-Q4_K_M.gguf
+- params_b: 56.8
+- active_b: 3
+- size_gb: 37.4
+- status: active
+
+### mid
+
+- repo: test/Mid-GGUF
+- file: Mid-Q4_K_M.gguf
+- params_b: 35
+- active_b: 3
+- size_gb: 21.2
+- status: active
+
+### small
+
+- repo: test/Small-GGUF
+- file: Small-Q4_K_M.gguf
+- params_b: 9
+- active_b: 9
+- size_gb: 5.6
+- status: active
+
+### floor
+
+- repo: test/Floor-GGUF
+- file: Floor-Q4_K_M.gguf
+- params_b: 4
+- active_b: 4
+- size_gb: 2.7
+- status: active
+
 ## 2026-12-09
 
 ### pick
@@ -176,6 +214,13 @@ check('ollama means gguf', r.settings.format === 'gguf');
 r = (await keep('settings', '--set', `second_copy=${second}`));
 check('settings --set second_copy', r.ok && r.settings.second_copy === second, r);
 
+const hk = path.join(home, '.the-keep', 'keep.json');
+const saved = JSON.parse(fs.readFileSync(hk, 'utf8'));
+fs.writeFileSync(hk, JSON.stringify({ ...saved, ram_gb: 64, vram_gb: 24, mem_units: undefined }));
+r = (await keep('settings'));
+check('settings typed as sold (64, 24) are read as 64 GB and 24 GB', r.settings.ram_gb === 68.7 && r.settings.vram_gb === 25.8 && /64 GB RAM, 24 GB/.test(r.say), r.say);
+check('...and converted only once', (await keep('settings')).settings.vram_gb === 25.8);
+
 console.log('picks log');
 r = (await keep('picks'));
 check('reads the newest section', r.ok && r.latest_date === '2026-12-09' && r.latest.length === 2, r);
@@ -185,6 +230,30 @@ check('rejects an entry that is not a Hugging Face repo id', r.rejected_entries.
 check('withdrawn picks are not offered', !r.older_not_kept.some(p => p.repo === 'Qwen/Qwen3-14B-GGUF'), r.older_not_kept);
 check('older active picks are offered', r.older_not_kept.some(p => p.repo === 'Qwen/Qwen3-4B-GGUF'));
 check('reports a newer published version', r.update && r.update.newer === true && /pi update --extensions/.test(r.update.say), r.update);
+
+console.log('starter model by machine size');
+for (const [ram, vram, want] of [[64, 24, 'large'], [32, 16, 'mid'], [16, 12, 'small'], [16, 0, 'small'], [8, 0, 'floor']]) {
+  (await keep('settings', '--set', `ram_gb=${ram}`, '--set', `vram_gb=${vram}`));
+  const rr = (await keep('starter'));
+  check(`${ram} GB RAM, ${vram} GB card: ${want} tier`, rr.ok && rr.tier === want, rr.tier || rr.say);
+}
+(await keep('settings', '--set', 'ram_gb=4', '--set', 'vram_gb=0'));
+check('4 GB RAM: no starter fits, and it says so', (await keep('starter')).ok === false);
+(await keep('settings', '--set', 'ram_gb=64', '--set', 'vram_gb=24'));
+(await keep('settings', '--set', 'gpu=NVIDIA GeForce RTX 3090'));
+r = (await keep('starter'));
+const tps = n => (r.tiers.find(x => x.tier === n) || {}).est_tps;
+check('speed estimate, RTX 3090: Qwen4-size MoE spilling into RAM, 25 to 45 tokens/s', tps('large') >= 25 && tps('large') <= 45, r.tiers);
+check('speed estimate, RTX 3090: mid MoE fully on the card, 90 to 150 tokens/s', tps('mid') >= 90 && tps('mid') <= 150, r.tiers);
+check('speed estimate, RTX 3090: 9B dense on the card, 70 to 130 tokens/s', tps('small') >= 70 && tps('small') <= 130, r.tiers);
+check('RTX 3090: offers the mid model as the faster choice, with both speeds in the message', r.tier === 'large' && r.faster && r.faster.tier === 'mid' && /Faster option/.test(r.say), r.say);
+(await keep('settings', '--set', 'ram_gb=16', '--set', 'vram_gb=0', '--set', 'gpu=none'));
+r = (await keep('starter'));
+check('16 GB laptop without a card: 9B from RAM is slow but listed, about 3 to 9 tokens/s', r.tier === 'small' && r.est_tps >= 3 && r.est_tps <= 9, r);
+(await keep('settings', '--set', 'ram_gb=64', '--set', 'vram_gb=24'));
+r = (await keep('starter', '--tier', 'small'));
+check('--tier small overrides the rule', r.ok && r.tier === 'small' && r.repo === 'test/Small-GGUF', r);
+check('starters are not offered as newsletter picks', !(await keep('picks')).latest.some(p => p.repo.startsWith('test/')));
 
 console.log('matching names');
 check('"Qwen 4" matches the main pick by alias', (await keep('match', 'Qwen 4')).matches[0]?.repo === 'dealignai/Qwen4-35B-A3B-UNCENSORED-GGUF');
@@ -276,7 +345,7 @@ r = (await keep('register', 'Qwen/Qwen3-0.6B-GGUF'));
 check('Ollama: starts in the background and warns about the second copy', r.ok && r.background && r.name === 'keep/qwen3-0.6b:q8_0' && /another 0\.0 GB/.test(r.say), r);
 for (let i = 0; i < 40; i++) { await sleep(300); st = (await keep('status')); if (st.state === 'done' || st.state === 'failed') break; }
 check('Ollama: added, with the command to run it', st.state === 'done' && /ollama run keep\/qwen3-0\.6b:q8_0/.test(st.say), st);
-check('Ollama: Modelfile points at the archived file', fs.readFileSync(path.join(dest, 'Modelfile'), 'utf8').trim() === `FROM ${path.join(dest, 'Qwen3-0.6B-Q8_0.gguf')}`);
+check('Ollama: Modelfile points at the archived file, with a 32K context', fs.readFileSync(path.join(dest, 'Modelfile'), 'utf8') === `FROM ${path.join(dest, 'Qwen3-0.6B-Q8_0.gguf')}\nPARAMETER num_ctx 32768\n`);
 check('record still works after register', (await keep('record', 'Qwen/Qwen3-0.6B-GGUF')).ok === true);
 check('Ollama: a second register says it is already there', /already in Ollama/.test((await keep('register', 'Qwen3-0.6B-GGUF')).say));
 (await keep('settings', '--set', 'engine=lm studio'));

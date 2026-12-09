@@ -2,6 +2,23 @@
 
 New kits and changes, newest first.
 
+## 0.7.0 (2026-12-09)
+
+- **keep**: `starter` estimates how fast each model will run on your machine, in tokens per second, from your graphics card's memory speed and how much of the model fits on it. When the biggest model that fits would spill into system memory and a smaller one runs fully on the card, it offers both: smarter or faster, your choice.
+- **installer**: sets up winget itself when it is missing, the way Microsoft documents it (switch on the built-in copy, then Microsoft's repair tool, then the Microsoft Store). Shows the speed of every model and asks smarter or faster when both are good choices.
+- **picks/PICKS.md**: starters list total and active parameters, used for the speed estimate.
+
+## 0.6.1 (2026-12-09)
+
+- **installer**: fixes from a full test run: uses the keep script shipped with it, refreshes PATH before checking, prefers a local drive for the archive and keeps saved settings in step, offers "none" when you have both engines, keeps the Ollama model name for Pi, reads and writes Pi's settings as UTF-8, finds LM Studio's command-line tool in either place, updates only The Keep. Uninstall now removes only The Keep's entries from Pi's settings instead of restoring old copies. winget is required only when something needs installing. Clearer wording throughout.
+- **keep**: memory saved by older versions or typed by hand (64, 24) is read correctly. Says plainly when the picks log has no starters list.
+
+## 0.6.0 (2026-12-09)
+
+- **install-windows.bat**: a Windows installer that checks what you have, asks before every change, and sets up LM Studio or Ollama, the Pi agent, The Keep, pi-client and a first model sized for your computer, then tests it all. `-DryRun` shows every step without changing anything; `-Uninstall` removes only what it added.
+- **picks/PICKS.md**: a `starters` list of first models, one per machine size: Qwen4-35B-A3B (large), Qwen3.6-35B-A3B (mid), Qwen3.5-9B (small) and Qwen3.5-4B (floor), all uncensored builds.
+- **keep**: new `starter` command picks the right one for your machine with a fixed rule. Models added to Ollama get a 32K context, enough for an agent like Pi. Machines under 20 GB of RAM keep a smaller reserve, so 8 GB laptops can run the floor model.
+
 ## 0.5.2 (2026-12-09)
 
 - **keep**: `--engine lmstudio` (also `lm-studio`, `lms`, or `lm studio` with or without quotes) is understood.

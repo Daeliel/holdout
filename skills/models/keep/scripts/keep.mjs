@@ -19,7 +19,8 @@
 //   status [--dest DIR]             progress of the running job
 //   copy <repo>                     copy a kept model to the second-copy folder, in the background
 //   record <repo>                   save the record: DOWNLOADED.txt and a MANIFEST.md row
-//   register <repo> [--engine E]    make a kept model show up in an engine: ollama, lmstudio, llama.cpp or mlx
+//   register <repo> [--engine E] [--ctx N]   make a kept model show up in an engine: ollama, lmstudio, llama.cpp or mlx
+//   starter [--tier large|mid|small|floor]   the first model for this machine, from the starters list
 //   help                            this list
 //   version                         is a newer version of The Keep out?
 
@@ -32,7 +33,7 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 
-const VERSION = '0.5.2';
+const VERSION = '0.7.0';
 const HF = (process.env.KEEP_HF_BASE || 'https://huggingface.co').replace(/\/$/, '');
 const PICKS_URL = process.env.KEEP_PICKS_URL || 'https://raw.githubusercontent.com/Daeliel/the-keep/main/picks/PICKS.md';
 const VERSION_URL = process.env.KEEP_VERSION_URL || 'https://raw.githubusercontent.com/Daeliel/the-keep/main/package.json';
@@ -133,6 +134,13 @@ function cmpVer(a, b) { const x = String(a).split('.').map(Number), y = String(b
 function loadSettings() {
   let s = readJSON(SETTINGS);
   if (!s) { const old = readJSON(OLD_SETTINGS); if (old) { s = old; if (!s.format) s.format = formatFor(s.engine); writeJSON(SETTINGS, s); } }
+  // Older versions and hand-edited files store memory the way it is sold (64, 24). This version stores
+  // exact decimal GB (68.7, 25.8) and marks it. Convert once, so fit and labels are right.
+  if (s && s.mem_units !== 'decimal') {
+    for (const k of ['ram_gb', 'vram_gb']) if (Number.isInteger(Number(s[k])) && Number(s[k]) > 0) s[k] = gb(Number(s[k]) * 2 ** 30);
+    s.mem_units = 'decimal';
+    writeJSON(SETTINGS, s);
+  }
   return s;
 }
 function needSettings() {
@@ -174,6 +182,8 @@ function detect() {
 // fast:    the file fits in graphics memory with 2 GB to spare (shared memory on Apple Silicon: 75% of RAM, 4 GB spare).
 // works:   it fits across graphics memory and RAM, keeping 8 GB of RAM free for everything else. Slower.
 // too big: neither.
+// RAM left free for everything else: 8 GB, or 40% on machines with less than 20 GB.
+function reserveGB(s) { return Math.min(8, s.ram_gb * 0.4); }
 function fit(sizeBytes, s) {
   const size = sizeBytes / GB;
   if (s.unified_memory) {
@@ -182,8 +192,68 @@ function fit(sizeBytes, s) {
     return 'too big';
   }
   if (s.vram_gb > 0 && size + 2 <= s.vram_gb) return 'fast';
-  if (size + 2 <= (s.vram_gb || 0) + Math.max(0, s.ram_gb - 8)) return 'works';
+  if (size + 2 <= (s.vram_gb || 0) + Math.max(0, s.ram_gb - reserveGB(s))) return 'works';
   return 'too big';
+}
+// ---------- speed estimate ----------
+// Generating a token means reading the model's active weights once, so speed is roughly memory speed
+// divided by the bytes read per token, split between graphics memory and system RAM. The efficiency
+// factors are calibrated on published measurements (RTX 3090: about 110 tokens/s for Qwen3.6-35B-A3B
+// Q4_K_M, about 100 for a 9B dense Q4). It is an estimate: real speed varies with drivers and settings.
+const GPU_BW = [ // GB/s, most specific names first
+  [/5090/, 1792], [/5080/, 960], [/5070 ?ti/, 896], [/5070/, 672], [/5060/, 448],
+  [/4090/, 1008], [/4080/, 717], [/4070 ?ti ?super/, 672], [/4070/, 504], [/4060 ?ti/, 288], [/4060/, 272],
+  [/3090/, 936], [/3080 ?ti/, 912], [/3080/, 760], [/3070/, 448], [/3060 ?ti/, 448], [/3060/, 360], [/3050/, 224],
+  [/2080 ?ti/, 616], [/2080/, 448], [/2070/, 448], [/2060/, 336], [/titan rtx/, 672],
+  [/a6000/, 768], [/a5000/, 768], [/a4000/, 448], [/p40/, 346], [/v100/, 900], [/a100/, 1555], [/h100/, 2000],
+  [/9070/, 640], [/7900 ?xtx/, 960], [/7900/, 800], [/7800/, 624], [/7700/, 432], [/7600/, 288], [/6900|6800/, 512], [/6700/, 384],
+];
+const APPLE_BW = [[/m4 max/, 546], [/m4 pro/, 273], [/m4/, 120], [/m3 max/, 400], [/m3 pro/, 150], [/m3/, 100],
+  [/ultra/, 800], [/m2 max/, 400], [/m2 pro/, 200], [/m2/, 100], [/m1 max/, 400], [/m1 pro/, 200], [/m1/, 68]];
+const RAM_BW = 50; // GB/s, typical dual-channel desktop or laptop memory
+function memBandwidth(s) {
+  const n = String(s.gpu || '').toLowerCase();
+  if (s.unified_memory) { for (const [re, bw] of APPLE_BW) if (re.test(n)) return bw; return 150; }
+  for (const [re, bw] of GPU_BW) if (re.test(n)) return bw;
+  const v = s.vram_gb || 0;
+  return v >= 20 ? 800 : v >= 14 ? 450 : v >= 10 ? 360 : v > 0 ? 250 : 0;
+}
+function estimateTps(p, s) {
+  const size = Number(p.size_gb), total = Number(p.params_b), active = Number(p.active_b) || total;
+  if (!size || !total) return null;
+  const perToken = size * Math.min(1, active / total); // GB read per token
+  const moe = active < total * 0.7;
+  const bw = memBandwidth(s);
+  let t;
+  if (s.unified_memory) t = perToken / (bw * (moe ? 0.3 : 0.6));
+  else {
+    const onGpu = bw ? Math.min(1, Math.max(0, (s.vram_gb || 0) - 2) / size) : 0;
+    t = (onGpu ? perToken * onGpu / (bw * (moe ? 0.25 : 0.6)) : 0) + perToken * (1 - onGpu) / (RAM_BW * 0.6);
+  }
+  const tps = 1 / t;
+  return tps >= 20 ? Math.round(tps / 5) * 5 : Math.max(1, Math.round(tps));
+}
+function speedWords(tps) {
+  if (tps == null) return 'speed unknown';
+  const feel = tps >= 40 ? 'fast' : tps >= 15 ? 'comfortable to read along' : tps >= 6 ? 'usable, a little slow' : 'slow';
+  return `about ${tps} tokens/s, ${feel}`;
+}
+
+// Starter rule: the largest tier that runs fully on the graphics card; otherwise the largest that runs
+// with room to spare. Small and floor only need to run at all.
+function roomy(sizeGB, s) {
+  if (s.unified_memory) return sizeGB + 6 <= s.ram_gb * 0.9;
+  return sizeGB + 2 <= 0.8 * ((s.vram_gb || 0) + Math.max(0, s.ram_gb - reserveGB(s)));
+}
+function starterFor(starters, s) {
+  for (const tier of ['large', 'mid', 'small', 'floor']) {
+    const p = starters.find(x => x.role === tier && !x.withdrawn);
+    if (!p || !p.size_gb) continue;
+    const f = fit(p.size_gb * GB, s);
+    if (f === 'fast') return { p, f, why: 'it runs fully on your graphics card' };
+    if (f === 'works' && (tier === 'small' || tier === 'floor' || roomy(p.size_gb, s))) return { p, f, why: tier === 'floor' ? 'it is the one that fits this machine' : 'it runs on this machine with room to spare' };
+  }
+  return null;
 }
 const FIT_WORDS = { fast: 'runs fully on your graphics card', works: 'runs, partly from system memory, so slower', 'too big': 'too big for this machine', unknown: 'fit unknown' };
 
@@ -194,8 +264,9 @@ function parsePicks(md) {
     const line = raw.trim();
     let m;
     if ((m = line.match(/^##\s+(\d{4}-\d{2}-\d{2})\s*$/))) { cur = { date: m[1], picks: [] }; sections.push(cur); block = null; continue; }
+    if (/^##\s+starters\s*$/i.test(line)) { cur = { date: 'starters', picks: [] }; sections.push(cur); block = null; continue; }
     if (/^##\s/.test(line)) { cur = null; block = null; continue; }
-    if (cur && (m = line.match(/^###\s+(pick|small)\s*$/i))) { block = { role: m[1].toLowerCase() }; cur.picks.push(block); continue; }
+    if (cur && (m = line.match(/^###\s+(pick|small|mid|large|floor)\s*$/i))) { block = { role: m[1].toLowerCase() }; cur.picks.push(block); continue; }
     if (/^#/.test(line)) { block = null; continue; }
     if (cur && block && (m = line.match(/^-\s*([a-z_0-9]+)\s*:\s*(.*)$/))) block[m[1]] = m[2].trim();
   }
@@ -211,11 +282,13 @@ function parsePicks(md) {
     p.size_gb = Number(p.size_gb) || null;
     if (problems.length) rejected.push({ date: s.date, role: p.role, problems }); else valid.push(p);
   }
-  valid.sort((a, b) => b.date.localeCompare(a.date) || (a.role === 'pick' ? -1 : 1));
-  return { picks: valid, rejected };
+  const starters = valid.filter(p => p.date === 'starters');
+  const picks = valid.filter(p => p.date !== 'starters' && (p.role === 'pick' || p.role === 'small'));
+  picks.sort((a, b) => b.date.localeCompare(a.date) || (a.role === 'pick' ? -1 : 1));
+  return { picks, starters, rejected };
 }
 async function fetchPicks() {
-  try { return parsePicks(await getText(PICKS_URL)); } catch (e) { return { picks: [], rejected: [], error: String(e.message || e) }; }
+  try { return parsePicks(await getText(PICKS_URL)); } catch (e) { return { picks: [], starters: [], rejected: [], error: String(e.message || e) }; }
 }
 function manifestText(s) { try { return fs.readFileSync(path.join(s.archive, 'MANIFEST.md'), 'utf8'); } catch { return ''; } }
 function isKept(s, repo, file) {
@@ -496,7 +569,7 @@ const commands = {
       archive: path.resolve(String(opt.archive)), second_copy: opt.second === 'none' ? null : path.resolve(String(opt.second)),
       engine: String(opt.engine), format: formatFor(String(opt.engine)),
       ram_gb: opt.ram ? fromMarketed(opt.ram) : d.ram_gb, gpu: opt.gpu ? String(opt.gpu) : d.gpu, vram_gb: opt.vram ? fromMarketed(opt.vram) : d.vram_gb,
-      unified_memory: d.unified_memory, updated: today(),
+      unified_memory: d.unified_memory, mem_units: 'decimal', updated: today(),
     };
     fs.mkdirSync(s.archive, { recursive: true });
     writeJSON(SETTINGS, s);
@@ -538,8 +611,8 @@ const commands = {
     if (!REPO_RE.test(repo || '')) fail('choose needs a Hugging Face repo id like owner/name.');
     let info;
     try { info = await getJSON(`${HF}/api/models/${repo}`); } catch (e) { fail(e.status === 404 || e.status === 401 ? `${repo} does not exist on Hugging Face, or it is private.` : `Could not reach Hugging Face: ${e.message}`); }
-    const { picks } = await fetchPicks();
-    const logPick = picks.find(p => p.repo === repo && !p.withdrawn);
+    const { picks, starters } = await fetchPicks();
+    const logPick = picks.find(p => p.repo === repo && !p.withdrawn) || (starters || []).find(p => p.repo === repo && !p.withdrawn);
     const revision = opt.revision || (logPick && logPick.commit) || info.sha;
     let tree;
     try { tree = await getJSON(`${HF}/api/models/${repo}/tree/${revision}?recursive=true`); } catch (e) { fail(`Could not list the files of ${repo} at ${revision.slice(0, 8)}: ${e.message}. The published version may have been removed.`); }
@@ -702,7 +775,8 @@ const commands = {
       const split = ggufs.length > 1;
       const from = split ? path.join(path.dirname(ggufs[0]), path.basename(ggufs[0]).replace(/-\d{5}-of-\d{5}\.gguf$/i, '-*.gguf')) : ggufs[0];
       const modelfile = path.join(job.dest, 'Modelfile');
-      fs.writeFileSync(modelfile, `FROM ${from}\n`);
+      const ctx = Number(opt.ctx) > 0 ? Number(opt.ctx) : 32768;
+      fs.writeFileSync(modelfile, `FROM ${from}\nPARAMETER num_ctx ${ctx}\n`);
       const size = job.files.reduce((t, f) => t + f.size, 0);
       const store = process.env.OLLAMA_MODELS || path.join(HOME, '.ollama', 'models');
       const free = freeBytes(store);
@@ -743,6 +817,38 @@ const commands = {
       return out({ ok: true, engine: 'mlx', say: `Nothing to add: MLX loads the model straight from your archive. For example: mlx_lm.chat --model "${job.dest}"` });
     }
     out({ ok: true, engine: engine || 'unknown', say: `The model is in ${job.dest}. Point ${engine || 'your engine'} at that folder or file to run it.` });
+  },
+  async starter({ opt }) {
+    const s = loadSettings() || detect();
+    const { starters, error } = await fetchPicks();
+    if (error) return out({ ok: false, say: `Could not reach the starters list (${error}).` });
+    if (!starters.length) return out({ ok: false, say: 'The picks log has no starters list yet. The published copy of The Keep may be older than this installer: try again later, or keep a model by name.' });
+    let pick;
+    if (opt.tier && opt.tier !== true) {
+      const p = starters.find(x => x.role === String(opt.tier) && !x.withdrawn);
+      if (!p) fail(`There is no ${opt.tier} starter. Tiers: large, mid, small, floor.`);
+      pick = { p, f: p.size_gb ? fit(p.size_gb * GB, s) : 'unknown', why: 'you chose it' };
+    } else pick = starterFor(starters, s);
+    if (!pick) return out({ ok: false, say: `None of the starter models fits this machine (${memLabel(s.ram_gb)} RAM${s.vram_gb ? `, ${memLabel(s.vram_gb)} graphics memory` : ''}).` });
+    const { p, f, why } = pick;
+    const tiers = starters.filter(x => !x.withdrawn).map(x => {
+      const xf = x.size_gb ? fit(x.size_gb * GB, s) : 'unknown';
+      const tps = xf === 'too big' ? null : estimateTps(x, s);
+      return { tier: x.role, repo: x.repo, size_gb: x.size_gb, fit: xf, est_tps: tps, speed: xf === 'too big' ? 'too big for this machine' : speedWords(tps) };
+    });
+    const tps = estimateTps(p, s);
+    // When the chosen model spills into system RAM but a smaller tier runs fully on the graphics card,
+    // offer that one as the faster choice. The user decides.
+    let faster = null;
+    if (!opt.tier && f !== 'fast') {
+      const order = ['large', 'mid', 'small', 'floor'];
+      const alt = tiers.find(x => order.indexOf(x.tier) > order.indexOf(p.role) && x.fit === 'fast');
+      if (alt && (alt.est_tps || 0) > (tps || 0) * 1.5) faster = alt;
+    }
+    out({ ok: true, tier: p.role, repo: p.repo, file: p.file, commit: p.commit || null, sha256: p.sha256 || null, size_gb: p.size_gb, fit: f, license: p.license || null,
+      est_tps: tps, speed: speedWords(tps), faster, tiers,
+      say: `Starter model for this machine: ${p.repo} (${p.size_gb} GB, the ${p.role} tier), because ${why}. Estimated speed: ${speedWords(tps)}.`
+        + (faster ? ` Faster option: ${faster.repo} (${faster.tier} tier, ${faster.size_gb} GB), ${faster.speed}, fully on your graphics card.` : '') });
   },
   async help() {
     const lines = fs.readFileSync(SELF, 'utf8').split(/\r?\n/).filter(l => /^\/\/   \w/.test(l)).map(l => l.slice(5));

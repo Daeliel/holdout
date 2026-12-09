@@ -11,7 +11,7 @@ description: >-
   when the user worries about models, licenses or download sites changing or disappearing.
 license: MIT
 metadata:
-  version: "0.5.2"
+  version: "0.7.0"
 ---
 
 # Keep your AI
@@ -44,6 +44,7 @@ Every command prints one JSON object. **Show the user its `say` field exactly as
 | `setup --archive DIR --second DIR\|none --engine NAME` | Saves first-run settings |
 | `settings --set key=value` | Changes one setting, for example `second_copy=E:\AI-copy` |
 | `picks` | Reads the newsletter's picks and checks them against this machine |
+| `starter [--tier T]` | The best first model for this machine (large, mid, small or floor), from the starters list |
 | `match "<name>"` | Says whether a name is one of the picks |
 | `search "<name>"` | Finds a model on Hugging Face, best match first |
 | `check <repo>` | Says whether it is already kept, or already on disk elsewhere |
@@ -111,7 +112,7 @@ Also use this when the user asks for a model without naming one ("keep me a good
 
 ## Build a starter set: "build my AI baseline"
 
-Run `picks` and use the picks first, one per size the machine can run. Only if the picks leave a gap, suggest a model yourself, and say clearly that your knowledge of models may be out of date and that current picks are published weekly at https://read.juricadujmovic.com. Let the user choose, then keep each choice as in "Keep one model".
+For a single first model ("what should my first model be"), run `starter` and keep the repo it names. For a set, run `picks` and use the picks first, one per size the machine can run. Only if the picks leave a gap, suggest a model yourself, and say clearly that your knowledge of models may be out of date and that current picks are published weekly at https://read.juricadujmovic.com. Let the user choose, then keep each choice as in "Keep one model".
 
 ## Quarterly refresh: "refresh my models"
 

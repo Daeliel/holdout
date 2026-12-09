@@ -34,6 +34,18 @@ Skills are instructions that an AI model reads and carries out, so the result de
 
 Tell me what you rent today that you would rather own: [request a kit](https://github.com/Daeliel/the-keep/issues/new?template=kit-request.md). The best requests become kits, and the stories behind them become newsletter pieces.
 
+## The easy way: one installer (Windows)
+
+1. Download this repository: the green **Code** button, then **Download ZIP**. Unzip it anywhere.
+2. Double-click **install-windows.bat**.
+
+It checks what your computer already has, shows you a plan, and asks before every install or change. It can set up LM Studio (or use your Ollama), the Pi agent, these skills, the pi-client guardrails and a first model sized for your computer. It ends by testing that everything works and opening a short guide.
+
+- **Windows may warn you** with "Windows protected your PC", because the file is not signed. Click **More info**, then **Run anyway**. Read [installer/install.ps1](installer/install.ps1) first if you want to see exactly what it does.
+- **Try it without changing anything:** run `install-windows.bat -DryRun` from a Command Prompt in the unzipped folder.
+- **Remove it:** `install-windows.bat -Uninstall` removes only what the installer added. Your models stay.
+- **Mac and Linux:** an installer is coming. Until then, follow the steps below.
+
 ## How to install the skills
 
 With [Pi](https://pi.dev):
