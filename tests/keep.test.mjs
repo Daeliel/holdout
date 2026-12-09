@@ -34,6 +34,9 @@ const repos = {
   'test/Qwen4-copy-GGUF': { sha: SHA.copy, downloads: 10, license: 'apache-2.0', files: [fakeFile('Qwen4-35B-A3B-IQ2_XXS.gguf', 22.4 * GB), fakeFile('Qwen4-35B-A3B-Q4_K_M.gguf', 37.4 * GB), fakeFile('Qwen4-35B-A3B-Q8_0.gguf', 59.4 * GB)] },
   'unsloth/Big-GGUF': { sha: SHA.split, downloads: 10, license: 'mit', files: [fakeFile('Q4_K_M/Big-Q4_K_M-00001-of-00002.gguf', 30 * GB), fakeFile('Q4_K_M/Big-Q4_K_M-00002-of-00002.gguf', 20 * GB)] },
   'meta-llama/Gated-GGUF': { sha: SHA.gated, downloads: 10, license: 'llama3', gated: 'auto', files: [realFile('Gated-Q4_K_M.gguf', 1 * MB)] },
+  'mlx-community/Qwen3-4B-4bit': { sha: SHA.sf, downloads: 50, license: 'apache-2.0', tags: ['mlx'], files: [fakeFile('model.safetensors', 2.3 * GB), fakeFile('config.json', 1000)] },
+  'mlx-community/Qwen3-4B-8bit': { sha: SHA.sf, downloads: 90, license: 'apache-2.0', tags: ['mlx'], files: [fakeFile('model.safetensors', 4.3 * GB), fakeFile('config.json', 1000)] },
+  'mlx-community/Qwen3-4B-bf16': { sha: SHA.sf, downloads: 200, license: 'apache-2.0', tags: ['mlx'], files: [fakeFile('model.safetensors', 8.1 * GB), fakeFile('config.json', 1000)] },
   'Qwen/Qwen3-0.6B': { sha: SHA.sf, downloads: 10, license: 'apache-2.0', tags: [], files: [realFile('model.safetensors', 5 * MB), realFile('config.json', 500)] },
 };
 const picksMd = `# Model picks
@@ -93,8 +96,8 @@ const server = http.createServer((req, res) => {
   if (u.pathname === '/picks.md') return send(200, picksMd, 'text/plain');
   if (u.pathname === '/package.json') return send(200, { version: '9.9.9' });
   if (u.pathname === '/api/models') {
-    const q = (u.searchParams.get('search') || '').toLowerCase(); const gg = u.searchParams.get('filter') === 'gguf';
-    const list = Object.entries(repos).filter(([id, r]) => id.toLowerCase().includes(q) && (!gg || r.files.some(f => f.path.endsWith('.gguf'))))
+    const q = (u.searchParams.get('search') || '').toLowerCase(); const gg = u.searchParams.get('filter') === 'gguf'; const mx = u.searchParams.get('filter') === 'mlx';
+    const list = Object.entries(repos).filter(([id, r]) => id.toLowerCase().includes(q) && (!gg || r.files.some(f => f.path.endsWith('.gguf'))) && (!mx || (r.tags || []).includes('mlx')))
       .sort((a, b) => b[1].downloads - a[1].downloads).map(([id, r]) => ({ id, downloads: r.downloads, lastModified: '2026-12-01T00:00:00.000Z' }));
     return send(200, list);
   }
@@ -132,14 +135,33 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 await new Promise(r => server.listen(0, '127.0.0.1', r));
 const base = `http://127.0.0.1:${server.address().port}`;
 const home = fs.mkdtempSync(path.join(os.tmpdir(), 'keep-test-'));
-const env = { ...process.env, KEEP_HOME: home, KEEP_HF_BASE: base, KEEP_PICKS_URL: `${base}/picks.md`, KEEP_VERSION_URL: `${base}/package.json`, PATH: process.env.PATH };
-function keep(...a) {
+// Stand-ins for the engines. The script is pointed at these files explicitly, so the
+// tests never reach a real Ollama, LM Studio or graphics card on the machine running them.
+const fakes = path.join(home, 'fakes'); fs.mkdirSync(fakes);
+const FAKE_OLLAMA = path.join(fakes, 'ollama.mjs'), FAKE_LMS = path.join(fakes, 'lms.mjs'), FAKE_NONE = path.join(fakes, 'none.mjs');
+fs.writeFileSync(FAKE_OLLAMA, `import fs from 'node:fs'; import path from 'node:path';
+const [cmd, ...a] = process.argv.slice(2); const db = path.join(process.env.FAKE_DIR, 'ollama-models');
+if (cmd === '--version') { console.log('ollama version is 0.40.21'); process.exit(0); }
+if (cmd === 'create') { const m = fs.readFileSync(a[2], 'utf8').match(/^FROM (.+)$/m); if (!m || !fs.existsSync(m[1].trim())) { console.error('no such file'); process.exit(1); } fs.appendFileSync(db, a[0] + '\\n'); process.exit(0); }
+if (cmd === 'show') { process.exit(fs.existsSync(db) && fs.readFileSync(db, 'utf8').split('\\n').includes(a[0]) ? 0 : 1); }
+process.exit(1);
+`);
+fs.writeFileSync(FAKE_LMS, `import fs from 'node:fs'; import path from 'node:path';
+const [cmd, ...a] = process.argv.slice(2);
+if (cmd === 'version') { console.log('lms 0.0.47'); process.exit(0); }
+if (cmd === 'import') { const [file, flag] = a; if (!fs.existsSync(file)) process.exit(1); if (flag === '--hard-link' && process.env.FAKE_LMS_NO_HARDLINK) process.exit(1); fs.appendFileSync(path.join(process.env.FAKE_DIR, 'lms-imports'), flag + ' ' + a[3] + '\\n'); process.exit(0); }
+process.exit(1);
+`);
+fs.writeFileSync(FAKE_NONE, 'process.exit(1);\n');
+const env = { ...process.env, FAKE_DIR: home, KEEP_OLLAMA: FAKE_OLLAMA, KEEP_LMS: FAKE_LMS, KEEP_LLAMA_SERVER: FAKE_NONE, KEEP_NVIDIA_SMI: FAKE_NONE, KEEP_HOME: home, KEEP_HF_BASE: base, KEEP_PICKS_URL: `${base}/picks.md`, KEEP_VERSION_URL: `${base}/package.json`, };
+function keepWith(extra, ...a) {
   return new Promise(resolve => {
-    execFile(process.execPath, [KEEP, ...a], { env, encoding: 'utf8' }, (err, stdout) => {
+    execFile(process.execPath, [KEEP, ...a], { env: { ...env, ...extra }, encoding: 'utf8' }, (err, stdout) => {
       try { resolve(JSON.parse(stdout)); } catch { resolve({ ok: false, raw: String(stdout || (err && err.message)) }); }
     });
   });
 }
+function keep(...a) { return keepWith({}, ...a); }
 const archive = path.join(home, 'archive'), second = path.join(home, 'second');
 
 console.log('settings');
@@ -207,9 +229,15 @@ check('32 GB laptop: only the 2-bit file runs, and it says it is weaker', r.ok &
 r = (await keep('choose', 'Qwen/Qwen3-4B-GGUF'));
 check('16 GB laptop: Qwen3-4B Q4_K_M, runs from system memory', r.ok && r.choice.quant === 'Q4_K_M' && r.choice.fit === 'works', r.choice);
 (await keep('settings', '--set', 'ram_gb=64', '--set', 'vram_gb=24'));
-(await keep('settings', '--set', 'engine=mlx'));
+(await keep('settings', '--set', 'engine=vllm'));
 r = (await keep('choose', 'Qwen/Qwen3-0.6B'));
-check('mlx means full-precision safetensors', r.ok && r.choice.file === 'full model (safetensors)', r.choice);
+check('vLLM means full-precision safetensors', r.ok && r.choice.file === 'full model (safetensors)', r.choice);
+(await keep('settings', '--set', 'engine=ollama'));
+(await keep('settings', '--set', 'engine=mlx'));
+r = (await keep('search', 'qwen3', '4b'));
+check('MLX: mlx-community 4-bit build first', r.ok && r.results[0].id === 'mlx-community/Qwen3-4B-4bit', r.results);
+r = (await keep('choose', 'mlx-community/Qwen3-4B-4bit'));
+check('MLX: the whole MLX repo is one model', r.ok && r.choice.file === 'MLX model' && r.choice.parts.length === 2, r.choice);
 (await keep('settings', '--set', 'engine=ollama'));
 
 console.log('download, resume, progress, checks');
@@ -239,6 +267,24 @@ check('DOWNLOADED.txt has repo, commit and date', /Commit: a{40}/.test(fs.readFi
 check('record twice adds no duplicate row', ((await keep('record')), fs.readFileSync(path.join(archive, 'MANIFEST.md'), 'utf8').split('Qwen3-0.6B-Q8_0.gguf').length === 2));
 check('check now says it is kept', (await keep('check', 'Qwen/Qwen3-0.6B-GGUF', '--file', 'Qwen3-0.6B-Q8_0.gguf')).kept === true);
 check('picks now marks the small pick as kept', (await keep('picks')).latest.find(p => p.role === 'small').kept === true);
+
+console.log('adding to the engine');
+check('detect finds Ollama and LM Studio', /ollama 0\.40\.21/.test((await keep('detect')).say));
+r = (await keep('register'));
+check('Ollama: starts in the background and warns about the second copy', r.ok && r.background && r.name === 'keep/qwen3-0.6b:q8_0' && /another 0\.0 GB/.test(r.say), r);
+for (let i = 0; i < 40; i++) { await sleep(300); st = (await keep('status')); if (st.state === 'done' || st.state === 'failed') break; }
+check('Ollama: added, with the command to run it', st.state === 'done' && /ollama run keep\/qwen3-0\.6b:q8_0/.test(st.say), st);
+check('Ollama: Modelfile points at the archived file', fs.readFileSync(path.join(dest, 'Modelfile'), 'utf8').trim() === `FROM ${path.join(dest, 'Qwen3-0.6B-Q8_0.gguf')}`);
+check('record still works after register', (await keep('record')).ok === true);
+(await keep('settings', '--set', 'engine=lm studio'));
+r = (await keep('register'));
+check('LM Studio: linked with a hard link, no second copy', r.ok && r.linked === 'hard-link' && /Qwen\/Qwen3-0\.6B-GGUF/.test(r.say), r);
+r = (await keepWith({ FAKE_LMS_NO_HARDLINK: '1' }, 'register'));
+check('LM Studio: falls back to a symbolic link', r.ok && r.linked === 'symbolic-link', r);
+(await keep('settings', '--set', 'engine=llama.cpp'));
+r = (await keep('register'));
+check('llama.cpp: nothing to add, shows the command', r.ok && /llama-server -m/.test(r.say), r);
+(await keep('settings', '--set', 'engine=ollama'));
 
 r = (await keep('download', 'Qwen/Qwen3-0.6B-GGUF', '--file', 'Qwen3-0.6B-Q4_K_M.gguf', '--revision', SHA.q06, '--sha256', '0'.repeat(64)));
 for (let i = 0; i < 120; i++) { await sleep(500); st = (await keep('status')); if (!['starting', 'downloading', 'checking'].includes(st.state)) break; }

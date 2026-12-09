@@ -95,6 +95,14 @@ For a short name that is not in the log, such as "qwen3 4b":
 9. **Checksums and a second copy.** Write SHA-256 checksums for every new file (`sha256sum` on Linux, `shasum -a 256` on a Mac, `Get-FileHash` on Windows) into the model folder's `checksums.txt`. Copy the model folder to the second-copy location and verify it against the checksums. Hashing and copying tens of gigabytes takes minutes: report progress the same way, one line per file (`Checking 2 of 4 files`, `Copying: 21 of 37 GB`).
 10. **Update the manifest.** Add a row to `<archive>/MANIFEST.md`: name, repository id, file, commit hash, license, download date, size, engine and version, second-copy location.
 
+## Make it show up in your engine
+
+Keeping a model puts the file in the archive. Engines find it like this:
+
+- **Ollama:** create a file named `Modelfile` in the model's archive folder with one line, `FROM <full path to the .gguf file>`, then run `ollama create keep/<model-name>:<quant> -f "<path to Modelfile>"`. Tell the user first that Ollama copies the file into its own store, so it needs the model's size again in free space on Ollama's drive. Check with `ollama list`.
+- **LM Studio:** run `lms import "<path to the .gguf file>" --hard-link --user-repo <owner>/<name> --yes`. If that fails, try `--symbolic-link` instead of `--hard-link`. Never run `lms import` without one of these flags: by default it moves the file out of the archive. Copying with `--copy` uses the model's size again, so ask first.
+- **llama.cpp and MLX:** nothing to add. They run the model straight from the archive folder.
+
 ## Keep the latest picks: "keep the latest picks"
 
 Also use this path when the user asks for a model without naming one ("keep me a good model", "what should I keep").

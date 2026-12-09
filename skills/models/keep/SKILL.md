@@ -11,7 +11,7 @@ description: >-
   when the user worries about models, licenses or download sites changing or disappearing.
 license: MIT
 metadata:
-  version: "0.4.1"
+  version: "0.5.0"
 ---
 
 # Keep your AI
@@ -52,6 +52,7 @@ Every command prints one JSON object. **Show the user its `say` field exactly as
 | `status` | Progress of the running download or copy, and the checksum result |
 | `copy` | Copies the kept model to the second-copy folder and checks it |
 | `record` | Writes DOWNLOADED.txt and the MANIFEST.md row |
+| `register` | Makes the kept model show up in the user's engine (Ollama, LM Studio) |
 | `version` | Says whether a newer version of The Keep is out |
 
 ## Rules
@@ -87,6 +88,7 @@ After that, never ask again. "Change my archive folder" means `settings --set ar
    - `mismatch`: show `say` and stop.
 7. **Second copy.** If a second-copy folder is set, run `copy`, then follow it with `status` the same way until it is `done`.
 8. **Record.** Run `record` and show its `say`.
+9. **Add it to the engine.** Run `register` and show its `say`. For Ollama it runs in the background: follow it with `status` until `state` is `done` or `failed`. If LM Studio could not link the file, `say` gives the copy command: ask the user before running it, because it uses the model's full size again.
 
 ## Keep the latest picks: "keep the latest picks"
 
@@ -95,7 +97,7 @@ Also use this when the user asks for a model without naming one ("keep me a good
 1. Run `picks` and show its `say`. If it answers `"ok": false`, show that and stop, or offer to suggest models yourself with the warning in "Build a starter set".
 2. For each pick in `latest` that is not `kept` and whose `fit` is not `too big`, newest first (only one, if the user asked for something narrower such as "the latest small model"):
    - Run `choose <repo>`. If it is gated or short of space, show `say` and skip it.
-   - Show `choose`'s `say` (it includes the gentle license note) and start straight away with `download`, as in steps 5 to 8 above. Asking for the latest picks is the user's yes, so do not ask again.
+   - Show `choose`'s `say` (it includes the gentle license note) and start straight away with `download`, as in steps 5 to 9 above. Asking for the latest picks is the user's yes, so do not ask again.
 3. If the main pick is too big for this machine, say so; the small-machine pick is there for that.
 4. If `older_not_kept` is not empty, list those picks (date, size, fit) and ask which, if any, to keep.
 5. If `withdrawn_you_kept` is not empty, tell the user which kept models were withdrawn, and why.

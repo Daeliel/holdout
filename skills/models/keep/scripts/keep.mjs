@@ -19,6 +19,7 @@
 //   status [--dest DIR]             progress of the running job
 //   copy [--dest DIR]               copy a kept model to the second-copy folder, in the background
 //   record [--dest DIR]             save the record: DOWNLOADED.txt and a MANIFEST.md row
+//   register [--dest DIR]           make the kept model show up in Ollama or LM Studio
 //   version                         is a newer version of The Keep out?
 
 import fs from 'node:fs';
@@ -30,7 +31,7 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 
-const VERSION = '0.4.1';
+const VERSION = '0.5.0';
 const HF = (process.env.KEEP_HF_BASE || 'https://huggingface.co').replace(/\/$/, '');
 const PICKS_URL = process.env.KEEP_PICKS_URL || 'https://raw.githubusercontent.com/Daeliel/the-keep/main/picks/PICKS.md';
 const VERSION_URL = process.env.KEEP_VERSION_URL || 'https://raw.githubusercontent.com/Daeliel/the-keep/main/package.json';
@@ -83,9 +84,17 @@ function parseArgs(argv) {
   }
   return { pos, opt };
 }
+// Engines can be swapped for stand-ins (tests set KEEP_OLLAMA, KEEP_LMS, KEEP_LLAMA_SERVER, KEEP_NVIDIA_SMI to a .mjs file).
+function tool(cmd) {
+  const key = { ollama: 'KEEP_OLLAMA', lms: 'KEEP_LMS', 'llama-server': 'KEEP_LLAMA_SERVER', 'nvidia-smi': 'KEEP_NVIDIA_SMI' }[cmd];
+  const over = key && process.env[key];
+  if (!over) return [cmd, []];
+  return /\.m?js$/.test(over) ? [process.execPath, [over]] : [over, []];
+}
+function sh(cmd, a, opts = {}) { const [c, pre] = tool(cmd); return spawnSync(c, [...pre, ...a], { encoding: 'utf8', windowsHide: true, ...opts }); }
 function run(cmd, a, timeout = 8000) {
   try {
-    const r = spawnSync(cmd, a, { encoding: 'utf8', timeout, windowsHide: true });
+    const r = sh(cmd, a, { timeout });
     if (r.status === 0) return (r.stdout || '').trim();
   } catch { /* not installed */ }
   return null;
@@ -131,7 +140,7 @@ function needSettings() {
   if (!fs.existsSync(s.archive)) fail(`The archive folder ${s.archive} is not reachable. Is the drive plugged in? Nothing was saved anywhere else.`);
   return s;
 }
-function formatFor(engine) { return /mlx|transformers|vllm|sglang/i.test(engine || '') ? 'safetensors' : 'gguf'; }
+function formatFor(engine) { return /mlx/i.test(engine || '') ? 'mlx' : (/transformers|vllm|sglang/i.test(engine || '') ? 'safetensors' : 'gguf'); }
 
 // ---------- detect ----------
 function detect() {
@@ -227,9 +236,10 @@ async function search(name, s) {
   if (!coreN) return [];
   const queries = [...new Set([String(name), core.join('-'), core.join(''), core.join(' '), core[0], ...variants].filter(q => q && q.length > 1))];
   const gguf = s && s.format === 'gguf';
+  const mlx = s && s.format === 'mlx';
   const seen = new Map();
   for (const q of queries) {
-    const url = `${HF}/api/models?search=${encodeURIComponent(q)}&sort=downloads&direction=-1&limit=100${gguf ? '&filter=gguf' : ''}`;
+    const url = `${HF}/api/models?search=${encodeURIComponent(q)}&sort=downloads&direction=-1&limit=100${gguf ? '&filter=gguf' : ''}${mlx ? '&filter=mlx' : ''}`;
     try { for (const r of await getJSON(url)) if (!seen.has(r.id)) seen.set(r.id, r); } catch { /* try the next query */ }
   }
   const maker = makerFor(coreN);
@@ -243,9 +253,12 @@ async function search(name, s) {
     let tier = 3;
     if (maker && owner.toLowerCase() === maker.toLowerCase()) tier = 1;
     else if (CONVERTERS.includes(owner)) tier = 2 + CONVERTERS.indexOf(owner) / 10;
-    const exact = norm(name).replace(/gguf$/, '').replace(/instruct$/, '') === coreN ? 0 : 1;
-    return { id: r.id, owner, downloads: r.downloads || 0, last_modified: r.lastModified || null, tier, extra, exact };
-  }).sort((a, b) => a.extra - b.extra || a.exact - b.exact || a.tier - b.tier || b.downloads - a.downloads);
+    if (mlx && owner === 'mlx-community') tier = 1.5;
+    // On MLX each bit width is its own repo: 4-bit is the usual best balance.
+    const bits = mlx ? (/4bit/.test(name) ? 0 : /[568]bit/.test(name) ? 1 : 2) : 0;
+    const exact = norm(name).replace(/(gguf|mlx|\d+bit)+$/, '').replace(/instruct$/, '') === coreN ? 0 : 1;
+    return { id: r.id, owner, downloads: r.downloads || 0, last_modified: r.lastModified || null, tier, extra, exact, bits };
+  }).sort((a, b) => a.extra - b.extra || a.bits - b.bits || a.exact - b.exact || a.tier - b.tier || b.downloads - a.downloads);
 }
 function isModelFile(p, format) {
   const b = path.basename(p).toLowerCase();
@@ -254,11 +267,11 @@ function isModelFile(p, format) {
 }
 function groupFiles(files, format) {
   if (format !== 'gguf') {
-    const shards = files.filter(f => isModelFile(f.path, format) && !f.path.includes('/'));
+    const shards = files.filter(f => isModelFile(f.path, 'safetensors') && !f.path.includes('/'));
     if (!shards.length) return [];
     const extras = files.filter(f => /\.(json|txt|model|jinja|tiktoken)$/i.test(f.path) && !f.path.includes('/'));
     const all = [...shards, ...extras];
-    return [{ name: 'full model (safetensors)', files: all, size: all.reduce((t, f) => t + f.size, 0), quant: 'FULL' }];
+    return [{ name: format === 'mlx' ? 'MLX model' : 'full model (safetensors)', files: all, size: all.reduce((t, f) => t + f.size, 0), quant: format === 'mlx' ? 'MLX' : 'FULL' }];
   }
   const groups = new Map();
   for (const f of files.filter(f => isModelFile(f.path, 'gguf'))) {
@@ -317,6 +330,11 @@ function startWorker(job) {
   child.unref();
   return child.pid;
 }
+function downloadJobOf(job) {
+  if (!job) return null;
+  if (job.kind === 'download') return job;
+  return readJSON(jobPath(job.kind === 'copy' ? job.src : job.dest));
+}
 function alive(pid) { if (!pid) return false; try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } }
 async function sha256File(file, onBytes) {
   const h = crypto.createHash('sha256');
@@ -365,6 +383,15 @@ async function worker(jobFile) {
     job.updated_at = now;
     writeJSON(jobFile, job);
   };
+  if (job.kind === 'register') {
+    job.pid = process.pid; job.state = 'registering'; job.updated_at = Date.now(); writeJSON(jobFile, job);
+    const r = sh('ollama', ['create', job.name, '-f', job.modelfile], { maxBuffer: 64 << 20 });
+    const check = sh('ollama', ['show', job.name, '--modelfile']);
+    if (r.status === 0 && check.status === 0) job.state = 'done';
+    else { job.state = 'failed'; job.error = String((r.stderr || r.stdout || (r.error && r.error.message) || 'ollama create failed')).replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '').trim().split(/\r?\n/).slice(-3).join(' '); }
+    job.finished_at = Date.now(); writeJSON(jobFile, job);
+    return;
+  }
   try {
     job.pid = process.pid; job.state = job.kind === 'copy' ? 'copying' : 'downloading';
     job.progress = { done: 0, total: job.progress.total, moved_at: Date.now() };
@@ -491,7 +518,7 @@ const commands = {
     const files = treeFiles(tree);
     let groups = groupFiles(files, s.format);
     let format = s.format;
-    if (!groups.length && s.format === 'gguf') { groups = groupFiles(files, 'safetensors'); format = 'safetensors'; }
+    if (!groups.length && s.format !== 'safetensors') { groups = groupFiles(files, 'safetensors'); format = 'safetensors'; }
     if (!groups.length) fail(`${repo} has no model files this tool knows how to keep.`);
     let wanted = opt.file && opt.file !== true ? String(opt.file) : null; let why = null;
     if (!wanted && logPick && logPick.file && logPick.file !== '-') {
@@ -541,8 +568,8 @@ const commands = {
     try { tree = await getJSON(`${HF}/api/models/${repo}/tree/${opt.revision}?recursive=true`); } catch (e) { fail(`Could not list ${repo} at that revision: ${e.message}`); }
     const all = treeFiles(tree);
     const want = String(opt.file);
-    const parts = want === 'full model (safetensors)'
-      ? groupFiles(all, 'safetensors')[0]?.files || []
+    const parts = want === 'full model (safetensors)' || want === 'MLX model'
+      ? groupFiles(all, want === 'MLX model' ? 'mlx' : 'safetensors')[0]?.files || []
       : all.filter(t => t.path === want || t.path.replace(/-\d{5}-of-\d{5}\.gguf$/i, '.gguf') === want);
     if (!parts.length) fail(`${want} is not in ${repo} at that revision.`);
     const files = parts.map(f => ({ ...f, sha256_log: null }));
@@ -563,6 +590,15 @@ const commands = {
   async status({ opt }) {
     const jf = findJob(opt.dest); const job = jf ? readJSON(jf) : null;
     if (!job) return out({ ok: false, say: 'No download or copy has been started.' });
+    if (job.kind === 'register') {
+      const running = alive(job.pid);
+      let say;
+      if (job.state === 'done') say = `Added to Ollama as ${job.name}. Run it with: ollama run ${job.name}`;
+      else if (job.state === 'failed') say = `Ollama could not add it: ${job.error}`;
+      else if (!running && job.state !== 'starting') say = 'Adding to Ollama stopped before it finished. Run register again.';
+      else say = `Adding ${job.name} to Ollama. Ollama copies the file into its own store, which takes a few minutes for big models.`;
+      return out({ ok: job.state !== 'failed', state: job.state, kind: 'register', running, say });
+    }
     const p = job.progress || { done: 0, total: 0 };
     const pct = p.total ? Math.floor(p.done * 100 / p.total) : 0;
     const label = path.basename(job.current || (job.files[0] && job.files[0].path) || job.repo);
@@ -588,8 +624,7 @@ const commands = {
   async copy({ opt }) {
     const s = needSettings();
     if (!s.second_copy) return out({ ok: false, say: 'No second-copy folder is set, so your archive is a single copy, not a backup. Set one with: settings --set second_copy=<folder>' });
-    const jf = findJob(opt.dest); let dl = jf ? readJSON(jf) : null;
-    if (dl && dl.kind === 'copy') dl = readJSON(jobPath(dl.src));
+    const jf = findJob(opt.dest); const dl = downloadJobOf(jf ? readJSON(jf) : null);
     if (!dl || dl.kind !== 'download' || dl.state !== 'done') fail('Copy needs a finished, checked download first.');
     const dest = path.join(s.second_copy, path.basename(dl.dest));
     const files = dl.files.map(f => ({ ...f }));
@@ -603,8 +638,7 @@ const commands = {
   },
   async record({ opt }) {
     const s = needSettings();
-    const jf = findJob(opt.dest); let job = jf ? readJSON(jf) : null;
-    if (job && job.kind === 'copy') job = readJSON(jobPath(job.src));
+    const jf = findJob(opt.dest); const job = downloadJobOf(jf ? readJSON(jf) : null);
     if (!job || job.kind !== 'download' || job.state !== 'done') fail('record needs a finished, checked download.');
     let info = {};
     try { info = await getJSON(`${HF}/api/models/${job.repo}`); } catch { /* offline is fine */ }
@@ -626,11 +660,63 @@ const commands = {
     const refresh = addMonths(today(), 3);
     out({ ok: true, manifest: mf, next_refresh: refresh, say: `Recorded in ${mf}. Kept: ${job.repo}, ${file} (${fmtGB(size)} GB), commit ${job.revision.slice(0, 8)}, license ${license}. Second copy: ${second}.${second === 'none' ? ' This archive is a single copy, not yet a backup.' : ''} Next refresh: ${refresh}.` });
   },
+  async register({ opt }) {
+    const s = needSettings();
+    const jf = findJob(opt.dest); const job = downloadJobOf(jf ? readJSON(jf) : null);
+    if (!job || job.kind !== 'download' || job.state !== 'done') fail('register needs a finished, checked download.');
+    const engine = String(opt.engine && opt.engine !== true ? opt.engine : s.engine || '').toLowerCase();
+    const ggufs = job.files.filter(f => f.path.endsWith('.gguf')).map(f => path.join(job.dest, f.path));
+    const [owner, repoName] = job.repo.split('/');
+    if (/ollama/.test(engine)) {
+      if (!ggufs.length) return out({ ok: false, say: 'Ollama needs a GGUF file, and this model was kept in another format.' });
+      if (run('ollama', ['--version']) === null) return out({ ok: false, say: 'Ollama is not installed or not on the PATH, so the model stays in your archive only.' });
+      const quant = (groupFiles(job.files, 'gguf')[0] || {}).quant || 'latest';
+      const name = `keep/${repoName.toLowerCase().replace(/-gguf$/, '').replace(/[^a-z0-9._-]+/g, '-')}:${quant.toLowerCase()}`;
+      const split = ggufs.length > 1;
+      const from = split ? path.join(path.dirname(ggufs[0]), path.basename(ggufs[0]).replace(/-\d{5}-of-\d{5}\.gguf$/i, '-*.gguf')) : ggufs[0];
+      const modelfile = path.join(job.dest, 'Modelfile');
+      fs.writeFileSync(modelfile, `FROM ${from}\n`);
+      const size = job.files.reduce((t, f) => t + f.size, 0);
+      const store = process.env.OLLAMA_MODELS || path.join(HOME, '.ollama', 'models');
+      const free = freeBytes(store);
+      if (free !== null && free < size + GB) return out({ ok: false, say: `Ollama keeps its own copy of every model, and its drive has ${gb(free)} GB free; ${fmtGB(size + GB)} GB is needed. Free up space or move Ollama's model folder, then run register again.` });
+      const rj = { kind: 'register', engine: 'ollama', repo: job.repo, name, modelfile, dest: job.dest, state: 'starting', started_at: Date.now() };
+      const rjPath = path.join(job.dest, '.keep-register.json');
+      writeJSON(rjPath, rj);
+      writeJSON(path.join(SETTINGS_DIR, 'last-job.json'), { job: rjPath });
+      const log = fs.openSync(path.join(os.tmpdir(), 'keep-job.log'), 'a');
+      const child = spawn(process.execPath, [SELF, '_worker', rjPath], { detached: true, stdio: ['ignore', log, log], windowsHide: true, env: process.env });
+      child.unref();
+      return out({ ok: true, engine: 'ollama', name, background: true, say: `Adding it to Ollama as ${name}. Ollama keeps its own copy, so this uses another ${fmtGB(size)} GB on its drive and takes a few minutes for big models. Follow it with status.` });
+    }
+    if (/lm ?studio|lms/.test(engine)) {
+      if (!ggufs.length) return out({ ok: false, say: 'LM Studio needs a GGUF file here, and this model was kept in another format.' });
+      if (run('lms', ['version']) === null) return out({ ok: false, say: 'LM Studio\'s lms command was not found. Open LM Studio once, then run register again.' });
+      let how = null;
+      for (const flag of ['--hard-link', '--symbolic-link']) {
+        let okAll = true;
+        for (const g of ggufs) {
+          const r = sh('lms', ['import', g, flag, '--user-repo', `${owner}/${repoName}`, '--yes'], { timeout: 120000 });
+          if (r.status !== 0) { okAll = false; break; }
+        }
+        if (okAll) { how = flag; break; }
+      }
+      if (how) return out({ ok: true, engine: 'lm studio', linked: how.slice(2), say: `Added to LM Studio as ${owner}/${repoName}, linked to your archive copy (no second copy on disk). Find it in LM Studio's model list.` });
+      return out({ ok: false, engine: 'lm studio', say: `LM Studio could not link to the file, usually because your archive and LM Studio's model folder are on different drives and Windows needs Developer Mode for links there. Ask the user before copying instead: run lms import "${ggufs[0]}" --copy --user-repo ${owner}/${repoName} --yes, which uses another ${fmtGB(job.files.reduce((t, f) => t + f.size, 0))} GB.` });
+    }
+    if (/llama/.test(engine)) {
+      return out({ ok: true, engine: 'llama.cpp', say: `Nothing to add: llama.cpp runs the file straight from your archive. For example: llama-server -m "${ggufs[0] || job.dest}"` });
+    }
+    if (/mlx/.test(engine)) {
+      return out({ ok: true, engine: 'mlx', say: `Nothing to add: MLX loads the model straight from your archive. For example: mlx_lm.chat --model "${job.dest}"` });
+    }
+    out({ ok: true, engine: engine || 'unknown', say: `The model is in ${job.dest}. Point ${engine || 'your engine'} at that folder or file to run it.` });
+  },
   async version() { out({ ok: true, ...(await versionCheck()) }); },
   async _worker({ pos }) { await worker(pos[0]); },
 };
 
 const [cmd, ...rest] = process.argv.slice(2);
 const handler = commands[cmd];
-if (!handler) fail('Unknown command. Commands: detect, settings, setup, picks, match, search, choose, check, download, status, copy, record, version.');
+if (!handler) fail('Unknown command. Commands: detect, settings, setup, picks, match, search, choose, check, download, status, copy, record, register, version.');
 handler(parseArgs(rest)).catch(e => fail(`Unexpected error: ${e.message || e}`));

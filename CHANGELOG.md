@@ -2,6 +2,11 @@
 
 New kits and changes, newest first.
 
+## 0.5.0 (2026-12-09)
+
+- **keep**: kept models now show up in your engine. Ollama gets the model under `keep/<name>:<quant>` (Ollama keeps its own copy, and the skill checks there is room first). LM Studio links to the archived file, so there is no second copy. llama.cpp and MLX run it straight from the archive.
+- **keep**: Mac users with MLX get ready-made MLX builds, 4-bit first, instead of full-precision files. This is new and not yet tested on a real Mac: reports welcome.
+
 ## 0.4.1 (2026-12-09)
 
 - **keep**: always reads the newest picks, even in the first minutes after they are published.
