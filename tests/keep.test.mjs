@@ -256,33 +256,38 @@ check('checksums.txt written', sums.includes(repos['Qwen/Qwen3-0.6B-GGUF'].files
 check('LICENSE and README saved', fs.existsSync(path.join(dest, 'LICENSE')) && fs.existsSync(path.join(dest, 'README.md')));
 check('no partial files left behind', !fs.readdirSync(dest).some(f => f.endsWith('.part')));
 
-r = (await keep('copy'));
+r = (await keep('copy', 'Qwen/Qwen3-0.6B-GGUF'));
 check('copy starts', r.ok, r);
 for (let i = 0; i < 120; i++) { await sleep(300); st = (await keep('status')); if (!['starting', 'copying', 'checking'].includes(st.state)) break; }
 check('second copy done and checked', st.state === 'done' && /Second copy done/.test(st.say), st);
-r = (await keep('record'));
+r = (await keep('record', 'Qwen/Qwen3-0.6B-GGUF'));
 check('record writes the manifest row with the second copy', r.ok && fs.readFileSync(r.manifest, 'utf8').includes(`| Qwen/Qwen3-0.6B-GGUF | Qwen3-0.6B-Q8_0.gguf | ${SHA.q06} |`) && fs.readFileSync(r.manifest, 'utf8').includes(path.join(second, 'Qwen3-0.6B-GGUF')), r);
 check('record sets the next refresh three months out', /^\d{4}-\d{2}-\d{2}$/.test(r.next_refresh));
 check('DOWNLOADED.txt has repo, commit and date', /Commit: a{40}/.test(fs.readFileSync(path.join(dest, 'DOWNLOADED.txt'), 'utf8')));
-check('record twice adds no duplicate row', ((await keep('record')), fs.readFileSync(path.join(archive, 'MANIFEST.md'), 'utf8').split('Qwen3-0.6B-Q8_0.gguf').length === 2));
+check('record twice adds no duplicate row', ((await keep('record', 'Qwen/Qwen3-0.6B-GGUF')), fs.readFileSync(path.join(archive, 'MANIFEST.md'), 'utf8').split('Qwen3-0.6B-Q8_0.gguf').length === 2));
 check('check now says it is kept', (await keep('check', 'Qwen/Qwen3-0.6B-GGUF', '--file', 'Qwen3-0.6B-Q8_0.gguf')).kept === true);
 check('picks now marks the small pick as kept', (await keep('picks')).latest.find(p => p.role === 'small').kept === true);
 
 console.log('adding to the engine');
 check('detect finds Ollama and LM Studio', /ollama 0\.40\.21/.test((await keep('detect')).say));
-r = (await keep('register'));
+check('register refuses to guess which model', (await keep('register')).ok === false);
+check('register refuses a model that is not kept', /not in your archive/.test((await keep('register', 'Qwen/Qwen3-4B-GGUF')).say));
+r = (await keep('register', 'Qwen/Qwen3-0.6B-GGUF'));
 check('Ollama: starts in the background and warns about the second copy', r.ok && r.background && r.name === 'keep/qwen3-0.6b:q8_0' && /another 0\.0 GB/.test(r.say), r);
 for (let i = 0; i < 40; i++) { await sleep(300); st = (await keep('status')); if (st.state === 'done' || st.state === 'failed') break; }
 check('Ollama: added, with the command to run it', st.state === 'done' && /ollama run keep\/qwen3-0\.6b:q8_0/.test(st.say), st);
 check('Ollama: Modelfile points at the archived file', fs.readFileSync(path.join(dest, 'Modelfile'), 'utf8').trim() === `FROM ${path.join(dest, 'Qwen3-0.6B-Q8_0.gguf')}`);
-check('record still works after register', (await keep('record')).ok === true);
+check('record still works after register', (await keep('record', 'Qwen/Qwen3-0.6B-GGUF')).ok === true);
+check('Ollama: a second register says it is already there', /already in Ollama/.test((await keep('register', 'Qwen3-0.6B-GGUF')).say));
 (await keep('settings', '--set', 'engine=lm studio'));
-r = (await keep('register'));
+r = (await keep('register', 'Qwen/Qwen3-0.6B-GGUF'));
 check('LM Studio: linked with a hard link, no second copy', r.ok && r.linked === 'hard-link' && /Qwen\/Qwen3-0\.6B-GGUF/.test(r.say), r);
-r = (await keepWith({ FAKE_LMS_NO_HARDLINK: '1' }, 'register'));
+r = (await keepWith({ FAKE_LMS_NO_HARDLINK: '1' }, 'register', 'Qwen/Qwen3-0.6B-GGUF'));
 check('LM Studio: falls back to a symbolic link', r.ok && r.linked === 'symbolic-link', r);
+r = (await keep('register', 'Qwen/Qwen3-0.6B-GGUF', '--engine', 'ollama'));
+check('--engine overrides the saved engine for one run', r.ok && r.engine === 'ollama', r);
 (await keep('settings', '--set', 'engine=llama.cpp'));
-r = (await keep('register'));
+r = (await keep('register', 'Qwen/Qwen3-0.6B-GGUF'));
 check('llama.cpp: nothing to add, shows the command', r.ok && /llama-server -m/.test(r.say), r);
 (await keep('settings', '--set', 'engine=ollama'));
 
@@ -300,6 +305,10 @@ check('a file that is not in the repo is refused', r.ok === false && /is not in/
 (await keep('settings', '--set', `archive=${path.join(home, 'unplugged-drive')}`));
 r = (await keep('choose', 'Qwen/Qwen3-4B-GGUF'));
 check('an unplugged archive drive stops everything', r.ok === false && /not reachable/.test(r.say), r);
+
+r = (await keep('help'));
+check('help lists every command, including register with --engine', r.ok && r.commands.some(l => /^register <repo> \[--engine/.test(l)) && r.commands.length >= 15, r.commands);
+check('--help on a command shows help instead of running it', (await keep('register', '--help')).commands !== undefined);
 
 console.log(`\n${passed} passed, ${failed} failed`);
 server.close();

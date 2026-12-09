@@ -17,9 +17,10 @@
 //   check <repo> [--file F]         already kept? already on disk elsewhere?
 //   download <repo> --file F --revision SHA [--sha256 H]   start a background download
 //   status [--dest DIR]             progress of the running job
-//   copy [--dest DIR]               copy a kept model to the second-copy folder, in the background
-//   record [--dest DIR]             save the record: DOWNLOADED.txt and a MANIFEST.md row
-//   register [--dest DIR]           make the kept model show up in Ollama or LM Studio
+//   copy <repo>                     copy a kept model to the second-copy folder, in the background
+//   record <repo>                   save the record: DOWNLOADED.txt and a MANIFEST.md row
+//   register <repo> [--engine E]    make a kept model show up in Ollama, LM Studio, llama.cpp or MLX
+//   help                            this list
 //   version                         is a newer version of The Keep out?
 
 import fs from 'node:fs';
@@ -31,7 +32,7 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 
-const VERSION = '0.5.0';
+const VERSION = '0.5.1';
 const HF = (process.env.KEEP_HF_BASE || 'https://huggingface.co').replace(/\/$/, '');
 const PICKS_URL = process.env.KEEP_PICKS_URL || 'https://raw.githubusercontent.com/Daeliel/the-keep/main/picks/PICKS.md';
 const VERSION_URL = process.env.KEEP_VERSION_URL || 'https://raw.githubusercontent.com/Daeliel/the-keep/main/package.json';
@@ -317,6 +318,28 @@ function treeFiles(tree) {
 
 // ---------- background jobs ----------
 function jobPath(dest) { return path.join(dest, '.keep-job.json'); }
+// The download job of a kept model, found by its repo id or folder name. Never guesses.
+function keptJob(s, target) {
+  const t = String(target || '');
+  const folder = t.includes('/') ? t.split('/')[1] : t;
+  if (!folder) return null;
+  let dir = path.join(s.archive, folder);
+  if (!fs.existsSync(jobPath(dir))) {
+    const hit = fs.existsSync(s.archive) ? fs.readdirSync(s.archive).find(d => norm(d) === norm(folder)) : null;
+    if (!hit) return null;
+    dir = path.join(s.archive, hit);
+  }
+  const job = readJSON(jobPath(dir));
+  return job && job.kind === 'download' ? job : null;
+}
+function needKept(s, pos, opt, what) {
+  const target = pos[0] || (opt.dest && opt.dest !== true ? path.basename(String(opt.dest)) : null);
+  if (!target) fail(`${what} needs the model: the repo id (owner/name) or its folder name in your archive.`);
+  const job = keptJob(s, target);
+  if (!job) fail(`${target} is not in your archive, or it was kept before this version of The Keep. Keep it with download first.`);
+  if (job.state !== 'done') fail(`${target} has not finished downloading and checking yet. Follow it with status.`);
+  return job;
+}
 function findJob(destOpt) {
   if (destOpt && destOpt !== true) return jobPath(String(destOpt));
   const last = readJSON(path.join(SETTINGS_DIR, 'last-job.json'));
@@ -424,7 +447,12 @@ async function worker(jobFile) {
       const expect = [f.sha256, f.sha256_log].filter(Boolean);
       if (expect.some(e => e !== got)) problems.push({ file: f.path, expected: expect, got });
     }
-    if (job.kind === 'download') fs.writeFileSync(path.join(job.dest, 'checksums.txt'), sums.join('\n') + '\n');
+    if (job.kind === 'download') {
+      // Merge with checksums of other files kept in the same folder, one line per file.
+      const cf = path.join(job.dest, 'checksums.txt');
+      const keep = fs.existsSync(cf) ? fs.readFileSync(cf, 'utf8').split(/\r?\n/).filter(l => l.trim() && !job.files.some(f => l.endsWith(`  ${f.path}`))) : [];
+      fs.writeFileSync(cf, [...keep, ...sums].join('\n') + '\n');
+    }
     job.problems = problems; job.state = problems.length ? 'mismatch' : 'done'; job.finished_at = Date.now(); tick(true);
   } catch (e) {
     job.state = 'failed'; job.error = String(e.message || e); tick(true);
@@ -621,11 +649,10 @@ const commands = {
     else say = `Job state: ${job.state}.`;
     out({ ok: !['mismatch', 'failed'].includes(job.state), state: job.state, kind: job.kind, running, percent: pct, done_gb: gb(p.done), total_gb: gb(p.total), dest: job.dest, say });
   },
-  async copy({ opt }) {
+  async copy({ pos, opt }) {
     const s = needSettings();
     if (!s.second_copy) return out({ ok: false, say: 'No second-copy folder is set, so your archive is a single copy, not a backup. Set one with: settings --set second_copy=<folder>' });
-    const jf = findJob(opt.dest); const dl = downloadJobOf(jf ? readJSON(jf) : null);
-    if (!dl || dl.kind !== 'download' || dl.state !== 'done') fail('Copy needs a finished, checked download first.');
+    const dl = needKept(s, pos, opt, 'copy');
     const dest = path.join(s.second_copy, path.basename(dl.dest));
     const files = dl.files.map(f => ({ ...f }));
     const total = files.reduce((t, f) => t + f.size, 0);
@@ -636,10 +663,9 @@ const commands = {
     startWorker(job);
     out({ ok: true, dest, say: `Copying ${fmtGB(total)} GB to ${dest} in the background, then checking every file. Follow it with status.` });
   },
-  async record({ opt }) {
+  async record({ pos, opt }) {
     const s = needSettings();
-    const jf = findJob(opt.dest); const job = downloadJobOf(jf ? readJSON(jf) : null);
-    if (!job || job.kind !== 'download' || job.state !== 'done') fail('record needs a finished, checked download.');
+    const job = needKept(s, pos, opt, 'record');
     let info = {};
     try { info = await getJSON(`${HF}/api/models/${job.repo}`); } catch { /* offline is fine */ }
     const license = licenseOf(info);
@@ -660,10 +686,9 @@ const commands = {
     const refresh = addMonths(today(), 3);
     out({ ok: true, manifest: mf, next_refresh: refresh, say: `Recorded in ${mf}. Kept: ${job.repo}, ${file} (${fmtGB(size)} GB), commit ${job.revision.slice(0, 8)}, license ${license}. Second copy: ${second}.${second === 'none' ? ' This archive is a single copy, not yet a backup.' : ''} Next refresh: ${refresh}.` });
   },
-  async register({ opt }) {
+  async register({ pos, opt }) {
     const s = needSettings();
-    const jf = findJob(opt.dest); const job = downloadJobOf(jf ? readJSON(jf) : null);
-    if (!job || job.kind !== 'download' || job.state !== 'done') fail('register needs a finished, checked download.');
+    const job = needKept(s, pos, opt, 'register');
     const engine = String(opt.engine && opt.engine !== true ? opt.engine : s.engine || '').toLowerCase();
     const ggufs = job.files.filter(f => f.path.endsWith('.gguf')).map(f => path.join(job.dest, f.path));
     const [owner, repoName] = job.repo.split('/');
@@ -672,6 +697,7 @@ const commands = {
       if (run('ollama', ['--version']) === null) return out({ ok: false, say: 'Ollama is not installed or not on the PATH, so the model stays in your archive only.' });
       const quant = (groupFiles(job.files, 'gguf')[0] || {}).quant || 'latest';
       const name = `keep/${repoName.toLowerCase().replace(/-gguf$/, '').replace(/[^a-z0-9._-]+/g, '-')}:${quant.toLowerCase()}`;
+      if (run('ollama', ['show', name, '--modelfile']) !== null) return out({ ok: true, engine: 'ollama', name, already: true, say: `It is already in Ollama as ${name}. Run it with: ollama run ${name}` });
       const split = ggufs.length > 1;
       const from = split ? path.join(path.dirname(ggufs[0]), path.basename(ggufs[0]).replace(/-\d{5}-of-\d{5}\.gguf$/i, '-*.gguf')) : ggufs[0];
       const modelfile = path.join(job.dest, 'Modelfile');
@@ -692,15 +718,20 @@ const commands = {
     if (/lm ?studio|lms/.test(engine)) {
       if (!ggufs.length) return out({ ok: false, say: 'LM Studio needs a GGUF file here, and this model was kept in another format.' });
       if (run('lms', ['version']) === null) return out({ ok: false, say: 'LM Studio\'s lms command was not found. Open LM Studio once, then run register again.' });
-      let how = null;
+      let how = null, already = false;
       for (const flag of ['--hard-link', '--symbolic-link']) {
         let okAll = true;
         for (const g of ggufs) {
           const r = sh('lms', ['import', g, flag, '--user-repo', `${owner}/${repoName}`, '--yes'], { timeout: 120000 });
-          if (r.status !== 0) { okAll = false; break; }
+          if (r.status !== 0) {
+            if (/already exists|exists already|file exists/i.test(`${r.stderr || ''} ${r.stdout || ''}`)) { already = true; continue; }
+            okAll = false; break;
+          }
         }
         if (okAll) { how = flag; break; }
       }
+      if (already && !how) how = 'already';
+      if (how === 'already' || (already && how)) return out({ ok: true, engine: 'lm studio', linked: 'already', say: `${owner}/${repoName} is already in LM Studio.` });
       if (how) return out({ ok: true, engine: 'lm studio', linked: how.slice(2), say: `Added to LM Studio as ${owner}/${repoName}, linked to your archive copy (no second copy on disk). Find it in LM Studio's model list.` });
       return out({ ok: false, engine: 'lm studio', say: `LM Studio could not link to the file, usually because your archive and LM Studio's model folder are on different drives and Windows needs Developer Mode for links there. Ask the user before copying instead: run lms import "${ggufs[0]}" --copy --user-repo ${owner}/${repoName} --yes, which uses another ${fmtGB(job.files.reduce((t, f) => t + f.size, 0))} GB.` });
     }
@@ -712,11 +743,16 @@ const commands = {
     }
     out({ ok: true, engine: engine || 'unknown', say: `The model is in ${job.dest}. Point ${engine || 'your engine'} at that folder or file to run it.` });
   },
+  async help() {
+    const lines = fs.readFileSync(SELF, 'utf8').split(/\r?\n/).filter(l => /^\/\/   \w/.test(l)).map(l => l.slice(5));
+    out({ ok: true, commands: lines, say: 'Commands:\n' + lines.join('\n') });
+  },
   async version() { out({ ok: true, ...(await versionCheck()) }); },
   async _worker({ pos }) { await worker(pos[0]); },
 };
 
-const [cmd, ...rest] = process.argv.slice(2);
+const [cmd0, ...rest] = process.argv.slice(2);
+const cmd = ['--help', '-h', undefined].includes(cmd0) || rest.includes('--help') ? 'help' : cmd0;
 const handler = commands[cmd];
-if (!handler) fail('Unknown command. Commands: detect, settings, setup, picks, match, search, choose, check, download, status, copy, record, register, version.');
+if (!handler) fail('Unknown command. Run help to see every command and its options.');
 handler(parseArgs(rest)).catch(e => fail(`Unexpected error: ${e.message || e}`));

@@ -11,7 +11,7 @@ description: >-
   when the user worries about models, licenses or download sites changing or disappearing.
 license: MIT
 metadata:
-  version: "0.5.0"
+  version: "0.5.1"
 ---
 
 # Keep your AI
@@ -50,9 +50,10 @@ Every command prints one JSON object. **Show the user its `say` field exactly as
 | `choose <repo> [--file F]` | Picks the file that fits this machine, with license, gating and free space |
 | `download <repo> --file F --revision SHA [--sha256 H]` | Starts the download in the background |
 | `status` | Progress of the running download or copy, and the checksum result |
-| `copy` | Copies the kept model to the second-copy folder and checks it |
-| `record` | Writes DOWNLOADED.txt and the MANIFEST.md row |
-| `register` | Makes the kept model show up in the user's engine (Ollama, LM Studio) |
+| `copy <repo>` | Copies a kept model to the second-copy folder and checks it |
+| `record <repo>` | Writes DOWNLOADED.txt and the MANIFEST.md row |
+| `register <repo> [--engine NAME]` | Makes a kept model show up in an engine: the saved one, or the one named with `--engine` (ollama, lm studio, llama.cpp, mlx) |
+| `help` | Lists every command and option |
 | `version` | Says whether a newer version of The Keep is out |
 
 ## Rules
@@ -62,6 +63,7 @@ Every command prints one JSON object. **Show the user its `say` field exactly as
 - If `status` says **STOP**, the file does not match its published checksum. Do not use it, do not retry, and show the message as it is.
 - Never print, log or save access tokens. Never delete a kept model without the user's yes.
 - Run nothing from the folder the user started in that would leave files there.
+- Never edit the files in `~/.the-keep` or the `.keep-*.json` files in the archive by hand. If you are unsure how to do something with the script, run `help`.
 
 ## First run
 
@@ -86,9 +88,14 @@ After that, never ask again. "Change my archive folder" means `settings --set ar
 6. **Follow it.** Run `status` at intervals that give about 20 updates for the whole download: at least 30 seconds and at most five minutes apart (wait with `sleep`, or `Start-Sleep` on Windows). Show each `say`. If the agent has a status or progress tool, give it `percent`. Keep going until `state` is `done`, `mismatch` or `failed`.
    - `failed`: show `say`. Running the same `download` command again resumes where it stopped.
    - `mismatch`: show `say` and stop.
-7. **Second copy.** If a second-copy folder is set, run `copy`, then follow it with `status` the same way until it is `done`.
-8. **Record.** Run `record` and show its `say`.
-9. **Add it to the engine.** Run `register` and show its `say`. For Ollama it runs in the background: follow it with `status` until `state` is `done` or `failed`. If LM Studio could not link the file, `say` gives the copy command: ask the user before running it, because it uses the model's full size again.
+7. **Second copy.** If a second-copy folder is set, run `copy <repo>`, then follow it with `status` the same way until it is `done`.
+8. **Record.** Run `record <repo>` and show its `say`.
+9. **Add it to the engine.** Run `register <repo>` and show its `say`. For Ollama it runs in the background: follow it with `status` until `state` is `done` or `failed`. If LM Studio could not link the file, `say` gives the copy command: ask the user before running it, because it uses the model's full size again.
+
+## Add a kept model to an engine: "add my qwen3 4b to Ollama"
+
+1. Find the repo with `match` or `search`, then run `check <repo>`. If it is not kept, offer to keep it first.
+2. Run `register <repo> --engine <the engine the user named>`, or without `--engine` to use their saved engine. Show its `say`, and follow it with `status` if it started in the background.
 
 ## Keep the latest picks: "keep the latest picks"
 

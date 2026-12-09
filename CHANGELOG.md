@@ -2,6 +2,10 @@
 
 New kits and changes, newest first.
 
+## 0.5.1 (2026-12-09)
+
+- **keep**: `register`, `copy` and `record` now always name the model they act on, so they can never pick up the wrong one. `register` takes `--engine` to add a model to an engine other than your saved one ("add my qwen3 4b to Ollama"), and says so when the model is already there. New `help` command. Checksums of several files kept from the same repo are merged instead of replaced.
+
 ## 0.5.0 (2026-12-09)
 
 - **keep**: kept models now show up in your engine. Ollama gets the model under `keep/<name>:<quant>` (Ollama keeps its own copy, and the skill checks there is room first). LM Studio links to the archived file, so there is no second copy. llama.cpp and MLX run it straight from the archive.
