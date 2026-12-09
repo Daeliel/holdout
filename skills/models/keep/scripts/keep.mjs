@@ -33,7 +33,7 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 
-const VERSION = '0.7.0';
+const VERSION = '0.7.1';
 const HF = (process.env.KEEP_HF_BASE || 'https://huggingface.co').replace(/\/$/, '');
 const PICKS_URL = process.env.KEEP_PICKS_URL || 'https://raw.githubusercontent.com/Daeliel/the-keep/main/picks/PICKS.md';
 const VERSION_URL = process.env.KEEP_VERSION_URL || 'https://raw.githubusercontent.com/Daeliel/the-keep/main/package.json';
@@ -58,7 +58,10 @@ const PERMISSIVE = /^(apache-2\.0|mit|bsd|bsd-2-clause|bsd-3-clause|cc-by-4\.0|u
 
 // ---------- small helpers ----------
 function out(obj) { process.stdout.write(JSON.stringify(obj, null, 2) + '\n'); }
-function fail(say, extra = {}) { out({ ok: false, say, ...extra }); process.exit(1); }
+// fail() prints the answer and stops the command. It throws instead of calling process.exit(),
+// which can crash Node on Windows while handles are closing.
+class Stop extends Error {}
+function fail(say, extra = {}) { out({ ok: false, say, ...extra }); throw new Stop(); }
 function pad(n) { return String(n).padStart(2, '0'); }
 function today() { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; }
 function addMonths(iso, n) { const [y, m, d] = iso.split('-').map(Number); const t = new Date(y, m - 1 + n, d); return `${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())}`; }
@@ -133,13 +136,13 @@ function cmpVer(a, b) { const x = String(a).split('.').map(Number), y = String(b
 // ---------- settings ----------
 function loadSettings() {
   let s = readJSON(SETTINGS);
-  if (!s) { const old = readJSON(OLD_SETTINGS); if (old) { s = old; if (!s.format) s.format = formatFor(s.engine); writeJSON(SETTINGS, s); } }
+  if (!s) { const old = readJSON(OLD_SETTINGS); if (old) { s = old; if (!s.format) s.format = formatFor(s.engine); } }
   // Older versions and hand-edited files store memory the way it is sold (64, 24). This version stores
   // exact decimal GB (68.7, 25.8) and marks it. Convert once, so fit and labels are right.
+  // Converted in memory only: reading settings never writes. The next setup or settings --set saves it.
   if (s && s.mem_units !== 'decimal') {
     for (const k of ['ram_gb', 'vram_gb']) if (Number.isInteger(Number(s[k])) && Number(s[k]) > 0) s[k] = gb(Number(s[k]) * 2 ** 30);
     s.mem_units = 'decimal';
-    writeJSON(SETTINGS, s);
   }
   return s;
 }
@@ -472,7 +475,7 @@ async function worker(jobFile) {
     if (!force && now - last < 1000) return;
     last = now;
     samples.push([now, job.progress.done]);
-    while (samples.length > 2 && now - samples[0][0] > 30000) samples.shift();
+    while (samples.length > 2 && now - samples[0][0] > 120000) samples.shift();
     const [t0, d0] = samples[0];
     job.progress.speed = now > t0 ? Math.max(0, (job.progress.done - d0) / ((now - t0) / 1000)) : 0;
     if (job.progress.done > (job.progress.high || 0)) { job.progress.high = job.progress.done; job.progress.moved_at = now; }
@@ -860,6 +863,8 @@ const commands = {
 
 const [cmd0, ...rest] = process.argv.slice(2);
 const cmd = ['--help', '-h', undefined].includes(cmd0) || rest.includes('--help') ? 'help' : cmd0;
-const handler = commands[cmd];
-if (!handler) fail('Unknown command. Run help to see every command and its options.');
-handler(parseArgs(rest)).catch(e => fail(`Unexpected error: ${e.message || e}`));
+const handler = commands[cmd] || (async () => fail('Unknown command. Run help to see every command and its options.'));
+Promise.resolve().then(() => handler(parseArgs(rest))).catch(e => {
+  process.exitCode = 1;
+  if (!(e instanceof Stop)) out({ ok: false, say: `Unexpected error: ${e.message || e}` });
+});

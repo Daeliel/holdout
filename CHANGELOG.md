@@ -2,6 +2,16 @@
 
 New kits and changes, newest first.
 
+## 0.7.1 (2026-12-09)
+
+- A dry run no longer changes your settings file. Older settings are converted in memory and saved only on your next real change.
+- The installer sets up winget only after you say yes to the plan, explains each step in a dry run, and carries on without app installs if you say no.
+- Faster is now the default choice when the faster model runs fully on your graphics card. Typos in the model and speed questions are asked again instead of guessed.
+- Uninstall only touches Pi's settings when The Keep's entries are in them, never restores The Keep's own default, and can remove the winget setup module it added.
+- Download progress prints every 5% or once a minute instead of every 20 seconds.
+- Clearer endings when no engine was chosen; the guide updates only The Keep.
+- Unknown commands answer in plain JSON; fewer crashes on Windows when a command stops early.
+
 ## 0.7.0 (2026-12-09)
 
 - **keep**: `starter` estimates how fast each model will run on your machine, in tokens per second, from your graphics card's memory speed and how much of the model fits on it. When the biggest model that fits would spill into system memory and a smaller one runs fully on the card, it offers both: smarter or faster, your choice.

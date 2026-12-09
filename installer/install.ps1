@@ -11,7 +11,7 @@
 param([switch]$DryRun, [switch]$Uninstall)
 
 $ErrorActionPreference = 'Continue'
-$InstallerVersion = '0.7.0'
+$InstallerVersion = '0.7.1'
 $Repo = 'https://github.com/Daeliel/the-keep'
 $Issues = 'https://github.com/Daeliel/the-keep/issues/new?template=skill-problem.md'
 $KeepHome = Join-Path $HOME '.the-keep'
@@ -66,11 +66,11 @@ function RefreshPath {
   $env:Path = "$m;$u;$env:LOCALAPPDATA\Microsoft\WindowsApps;$env:APPDATA\npm;$HOME\.lmstudio\bin;$HOME\.cache\lm-studio\bin"
 }
 
-$Record = @{ version = $InstallerVersion; date = (Get-Date -Format 'yyyy-MM-dd'); winget = @(); npm = @(); pi_packages = @(); links = @(); files = @(); backups = @() }
+$Record = @{ version = $InstallerVersion; date = (Get-Date -Format 'yyyy-MM-dd'); winget = @(); npm = @(); pi_packages = @(); links = @(); files = @(); backups = @(); ps_modules = @() }
 if (Test-Path $RecordFile) {
   try {
     $old = Get-Content $RecordFile -Raw | ConvertFrom-Json
-    foreach ($k in 'winget', 'npm', 'pi_packages', 'links', 'files', 'backups') { if ($old.$k) { $Record[$k] = @($old.$k) } }
+    foreach ($k in 'winget', 'npm', 'pi_packages', 'links', 'files', 'backups', 'ps_modules') { if ($old.$k) { $Record[$k] = @($old.$k) } }
   } catch { }
 }
 function Remember([string]$kind, $value) { if (-not $DryRun -and ($Record[$kind] -notcontains $value)) { $Record[$kind] += $value } }
@@ -108,12 +108,18 @@ function Keep([string[]]$a) {
   try { return ($raw | ConvertFrom-Json) } catch { return [pscustomobject]@{ ok = $false; say = "keep $($a -join ' ') gave no answer: $raw" } }
 }
 function FollowJob([string]$label) {
+  # Prints a line when the job moves on by 5% or more, at most once a minute otherwise.
+  $lastPct = -100; $lastState = ''; $lastAt = [datetime]::MinValue
   while ($true) {
     $st = Keep @('status')
-    Info $st.say
-    if ($st.state -in @('done', 'failed', 'mismatch')) { return $st }
+    $pct = if ($null -ne $st.percent) { [int]$st.percent } else { -1 }
+    $now = Get-Date
+    if ($st.state -ne $lastState -or $pct -ge $lastPct + 5 -or ($now - $lastAt).TotalSeconds -ge 60) {
+      Info $st.say; $lastPct = $pct; $lastState = $st.state; $lastAt = $now
+    }
+    if ($st.state -in @('done', 'failed', 'mismatch')) { if ($st.say -ne $null -and $lastAt -ne $now) { Info $st.say }; return $st }
     if ($st.state -ne 'starting' -and -not $st.running) { return $st }
-    Start-Sleep -Seconds 20
+    Start-Sleep -Seconds 15
   }
 }
 
@@ -126,26 +132,36 @@ if ($Uninstall) {
   foreach ($f in $Record.files) { if ((Test-Path $f) -and (Ask "Remove $f ?")) { Act "remove $f" { Remove-Item -Force $f } | Out-Null } }
   # Take out only what The Keep added to Pi's settings, so changes made since then survive.
   $mp = Join-Path $PiDir 'models.json'; $sp = Join-Path $PiDir 'settings.json'
-  if (((Test-Path $mp) -or (Test-Path $sp)) -and (Ask "Remove The Keep's model from Pi's settings? (anything else in them stays as it is)")) {
+  $m = $null; $cur = $null; $readable = $true
+  try { if (Test-Path $mp) { $m = Get-Content $mp -Raw -Encoding UTF8 | ConvertFrom-Json } } catch { $readable = $false }
+  try { if (Test-Path $sp) { $cur = Get-Content $sp -Raw -Encoding UTF8 | ConvertFrom-Json } } catch { $readable = $false }
+  $ours = @(); if ($m -and $m.providers) { $ours = @('keep-lmstudio', 'keep-ollama' | Where-Object { $m.providers.PSObject.Properties[$_] }) }
+  $ourDefault = $cur -and ("$($cur.defaultProvider)" -like 'keep-*')
+  if (-not $readable) {
+    Bad "Pi's settings have comments or other things this script cannot read safely, so they were left as they are."
+    Info "If Pi still points at The Keep's model, type /model in Pi and choose another one."
+  } elseif (($ours.Count -or $ourDefault) -and (Ask "Remove The Keep's model from Pi's settings? (anything else in them stays as it is)")) {
     Act "remove The Keep's entries from Pi's settings" {
-      if (Test-Path $mp) {
-        $m = Get-Content $mp -Raw -Encoding UTF8 | ConvertFrom-Json
-        if ($m.providers) { foreach ($n in 'keep-lmstudio', 'keep-ollama') { if ($m.providers.PSObject.Properties[$n]) { $m.providers.PSObject.Properties.Remove($n) } } }
+      if ($ours.Count) {
+        foreach ($n in $ours) { $m.providers.PSObject.Properties.Remove($n) }
         $m | ConvertTo-Json -Depth 10 | Set-Content -Path $mp -Encoding UTF8
       }
-      if (Test-Path $sp) {
-        $cur = Get-Content $sp -Raw -Encoding UTF8 | ConvertFrom-Json
-        if ("$($cur.defaultProvider)" -like 'keep-*') {
-          $before = $Record.backups | Where-Object { $_ -like "$sp.keep-backup-*" } | Sort-Object | Select-Object -First 1
-          $old = if ($before -and (Test-Path $before)) { Get-Content $before -Raw -Encoding UTF8 | ConvertFrom-Json } else { $null }
-          foreach ($k in 'defaultProvider', 'defaultModel') {
-            if ($old -and $old.PSObject.Properties[$k]) { $cur | Add-Member -NotePropertyName $k -NotePropertyValue $old.$k -Force }
-            elseif ($cur.PSObject.Properties[$k]) { $cur.PSObject.Properties.Remove($k) }
-          }
-          $cur | ConvertTo-Json -Depth 10 | Set-Content -Path $sp -Encoding UTF8
+      if ($ourDefault) {
+        $before = $Record.backups | Where-Object { $_ -like "$sp.keep-backup-*" } | Sort-Object | Select-Object -First 1
+        $old = $null
+        if ($before -and (Test-Path $before)) { try { $old = Get-Content $before -Raw -Encoding UTF8 | ConvertFrom-Json } catch { $old = $null } }
+        # A backup from a repeat run can already hold The Keep's own default: never put that back.
+        $restore = $old -and $old.PSObject.Properties['defaultProvider'] -and ("$($old.defaultProvider)" -notlike 'keep-*')
+        foreach ($k in 'defaultProvider', 'defaultModel') {
+          if ($restore -and $old.PSObject.Properties[$k]) { $cur | Add-Member -NotePropertyName $k -NotePropertyValue $old.$k -Force }
+          elseif ($cur.PSObject.Properties[$k]) { $cur.PSObject.Properties.Remove($k) }
         }
+        $cur | ConvertTo-Json -Depth 10 | Set-Content -Path $sp -Encoding UTF8
       }
     } | Out-Null
+  }
+  foreach ($mod in $Record.ps_modules) {
+    if ((Get-Module -ListAvailable $mod) -and (Ask "Remove the PowerShell module $mod that was added to set up winget? (winget itself stays)" $false)) { Act "remove module $mod" { Uninstall-Module $mod -AllVersions -Force -ErrorAction Stop } | Out-Null }
   }
   foreach ($p in $Record.pi_packages) { if ((Has 'pi') -and (Ask "Remove the Pi package $p ?")) { Act "pi remove $p" { & pi remove $p | Out-Host } | Out-Null } }
   foreach ($n in $Record.npm) { if ((Has 'npm') -and (Ask "Uninstall $n ?")) { Act "npm uninstall -g $n" { & npm uninstall -g $n | Out-Host } | Out-Null } }
@@ -265,30 +281,6 @@ $ConfigurePi = $false
 if ($WantPi -and $Engine) { $ConfigurePi = Ask 'Point Pi at your local model? (your current Pi settings are backed up first)' }
 $Shortcut = Ask 'Put a "Start my AI" shortcut on your desktop?'
 
-# Apps install through winget, Microsoft's app installer. If it is missing, set it up the way Microsoft documents:
-# first switch on the copy Windows already has, then Microsoft's own repair tool, then the Microsoft Store.
-if (-not $HaveWinget -and ($Plan.node -or $Plan.git -or $Plan.lmstudio -or $Plan.ollama)) {
-  Bad 'Installing apps needs winget, Microsoft''s app installer, and it is not set up on this PC yet.'
-  if (Ask 'Set up winget now? (first by switching on the copy Windows already has; if that is not enough, with Microsoft''s own repair tool from the PowerShell Gallery)') {
-    Act 'switch on winget (Microsoft App Installer)' { Add-AppxPackage -RegisterByFamilyName -MainPackage Microsoft.DesktopAppInstaller_8wekyb3d8bbwe -ErrorAction Stop } | Out-Null
-    RefreshPath; $HaveWinget = (Has 'winget') -or $DryRun
-    if (-not $HaveWinget) {
-      Act 'install winget with Microsoft''s repair tool (Microsoft.WinGet.Client)' {
-        Install-PackageProvider -Name NuGet -MinimumVersion 2.8.5.201 -Scope CurrentUser -Force -ErrorAction Stop | Out-Null
-        Install-Module -Name Microsoft.WinGet.Client -Scope CurrentUser -Force -Repository PSGallery -ErrorAction Stop | Out-Null
-        Import-Module Microsoft.WinGet.Client -ErrorAction Stop
-        Repair-WinGetPackageManager -Force -Latest -ErrorAction Stop | Out-Null
-      } | Out-Null
-      RefreshPath; $HaveWinget = Has 'winget'
-    }
-    if ($HaveWinget) { Good 'winget is ready' }
-  }
-  if (-not $HaveWinget) {
-    Bad 'winget could not be set up here. Opening App Installer in the Microsoft Store: install or update it, then run this installer again.'
-    if (-not $DryRun) { Start-Process 'ms-windows-store://pdp/?ProductId=9NBLGGH4NNS1'; exit 1 }
-  }
-}
-
 # ---------------------------------------------------------------- 4. plan
 Head 'The plan'
 if ($Plan.node) { Info 'Install Node.js LTS (Windows asks for permission)' }
@@ -304,7 +296,48 @@ Info 'Choose and download a first model sized for this computer (you confirm the
 if ($ConfigurePi) { Info 'Point Pi at that model (with a backup of your Pi settings)' }
 if ($Shortcut) { Info 'Add a "Start my AI" shortcut to your desktop' }
 Info 'Check that everything works, then open a short guide'
+if (-not $HaveWinget -and ($Plan.node -or $Plan.git -or $Plan.lmstudio -or $Plan.ollama)) { Info 'Set up winget, Microsoft''s app installer, which the app installs need (you are asked first)' }
 if (-not (Ask 'Go ahead?')) { exit 0 }
+
+# Apps install through winget, Microsoft's app installer. If it is missing, set it up the way Microsoft documents:
+# first switch on the copy Windows already has, then Microsoft's own repair tool, then the Microsoft Store.
+if (-not $HaveWinget -and ($Plan.node -or $Plan.git -or $Plan.lmstudio -or $Plan.ollama)) {
+  Head 'Setting up winget'
+  Bad 'Installing apps needs winget, Microsoft''s app installer, and it is not set up on this PC yet.'
+  if (Ask 'Set up winget now? (first by switching on the copy Windows already has; if that is not enough, with Microsoft''s own repair tool from the PowerShell Gallery)') {
+    if ($DryRun) {
+      Info '[dry run] would switch on winget (Microsoft App Installer)'
+      Info '[dry run] if that is not enough, would install Microsoft''s repair tool (Microsoft.WinGet.Client) for your account and run it'
+      Info '[dry run] if that fails too, would open App Installer in the Microsoft Store and stop'
+      $HaveWinget = $true
+    } else {
+      try { Add-AppxPackage -RegisterByFamilyName -MainPackage Microsoft.DesktopAppInstaller_8wekyb3d8bbwe -ErrorAction Stop } catch { Info 'Switching on the built-in copy did not work; trying Microsoft''s repair tool next.' }
+      for ($i = 0; $i -lt 5 -and -not $HaveWinget; $i++) { RefreshPath; $HaveWinget = Has 'winget'; if (-not $HaveWinget) { Start-Sleep -Seconds 2 } }
+      if (-not $HaveWinget) {
+        try {
+          # Older Windows 10 builds do not use TLS 1.2 by default, which the PowerShell Gallery needs.
+          [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+          Install-PackageProvider -Name NuGet -MinimumVersion 2.8.5.201 -Scope CurrentUser -Force -ErrorAction Stop | Out-Null
+          Install-Module -Name Microsoft.WinGet.Client -Scope CurrentUser -Force -Repository PSGallery -ErrorAction Stop | Out-Null
+          Remember 'ps_modules' 'Microsoft.WinGet.Client'; SaveRecord
+          Import-Module Microsoft.WinGet.Client -ErrorAction Stop
+          Repair-WinGetPackageManager -Force -Latest -ErrorAction Stop | Out-Null
+        } catch { Info "Microsoft's repair tool could not finish (it said: $($_.Exception.Message.Split([Environment]::NewLine)[0]))." }
+        for ($i = 0; $i -lt 5 -and -not $HaveWinget; $i++) { RefreshPath; $HaveWinget = Has 'winget'; if (-not $HaveWinget) { Start-Sleep -Seconds 2 } }
+      }
+      if ($HaveWinget) { Good 'winget is ready' }
+      else {
+        Bad 'winget could not be set up here. Opening App Installer in the Microsoft Store: install or update it, then run this installer again.'
+        Start-Process 'ms-windows-store://pdp/?ProductId=9NBLGGH4NNS1'; exit 1
+      }
+    }
+  } else {
+    Bad 'Without winget the installer cannot install apps, so it skips those and sets up the rest.'
+    foreach ($k in 'node', 'git', 'lmstudio', 'ollama') { $Plan.Remove($k) }
+    if (-not $LmStudioOk -and -not $OllamaOk) { $Engine = $null; $ConfigurePi = $false }
+  }
+}
+
 
 # ---------------------------------------------------------------- 5. install
 Head 'Installing'
@@ -374,11 +407,22 @@ else {
       Say '  This PC can run two good choices:'
       Info "  smarter: $($st.repo), $(Num $st.size_gb) GB, $($st.speed). Bigger and stronger, but part of it runs from system memory."
       Info "  faster:  $($st.faster.repo), $(Num $st.faster.size_gb) GB, $($st.faster.speed). Runs fully on your graphics card."
-      Say '  For an agent like Pi, speed matters: every step waits for the model. You can keep the other one later with: keep <name>'
-      $pickSF = AskText 'Which do you want? (smarter or faster)' 'smarter'
-      if ($pickSF -match '^f') { $defTier = $st.faster.tier }
+      Say '  For an agent like Pi, speed matters: every step waits for the model, so faster is the default.'
+      Say "  You can add the other one later: in Pi, say keep $(($st.repo -split '/')[-1])"
+      while ($true) {
+        $pickSF = (AskText 'Which do you want? (faster or smarter)' 'faster').ToLower()
+        if ($pickSF -match '^f') { $defTier = $st.faster.tier; break }
+        if ($pickSF -match '^s') { $defTier = $st.tier; break }
+        if ($pickSF -in @('large', 'mid', 'small', 'floor')) { $defTier = $pickSF; break }
+        Say '  Please type faster or smarter.'
+      }
     }
-    $tier = AskText 'Press Enter to download it, or type another tier (large, mid, small, floor), or none' $defTier
+    $validTiers = @($st.tiers | Where-Object { $_.fit -ne 'too big' } | ForEach-Object { $_.tier })
+    while ($true) {
+      $tier = (AskText "Press Enter to download it, or type another tier ($($validTiers -join ', ')), or none" $defTier).ToLower()
+      if ($tier -eq 'none' -or $validTiers -contains $tier) { break }
+      Say "  Please type one of: $($validTiers -join ', '), or none."
+    }
     if ($tier -ne 'none') {
       if ($tier -ne $st.tier) { $st = Keep @('starter', '--tier', $tier); Info $st.say }
       $Model = if ($st.ok) { $st } else { $null }
@@ -536,7 +580,7 @@ Your first model: $(if ($Model) { "$($Model.repo), $(Num $Model.size_gb) GB" } e
 - Installer log: $LogFile
 
 ## Keep it up to date
-- The Keep skills: ``pi update --extensions``
+- The Keep skills: ``pi update git:github.com/Daeliel/the-keep``
 - New model picks need no update: Pi reads them fresh every time.
 
 ## Remove it
@@ -555,8 +599,9 @@ SaveRecord
 Head 'Finished'
 if ($fails -gt 0) { Bad "$fails check(s) did not pass. The guide and the log say what to do. Report it here if it stays stuck: $Issues" }
 elseif (-not $Model) { Bad 'Set up, but no model yet. Run the installer again, or start Pi and say: keep the latest picks.' }
+elseif (-not $Engine) { Bad 'Your model is kept, but no engine runs it yet. Install LM Studio or Ollama and run this installer again.' }
 else { Good 'Everything is in place.' }
-if ($WantPi -or $Engine) { if ($Shortcut) { Say 'Start it any time: double-click Start my AI on your desktop.' } else { Say "Start it any time: double-click Start my AI in $Archive." } }
+if ($Engine) { if ($Shortcut) { Say 'Start it any time: double-click Start my AI on your desktop.' } else { Say "Start it any time: double-click Start my AI in $Archive." } }
 Say "Guide: $Guide"
 Say "Problems or ideas: $Issues"
 if (-not $DryRun -and (Test-Path $Guide)) { Start-Process notepad.exe $Guide }

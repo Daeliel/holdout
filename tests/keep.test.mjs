@@ -219,7 +219,11 @@ const saved = JSON.parse(fs.readFileSync(hk, 'utf8'));
 fs.writeFileSync(hk, JSON.stringify({ ...saved, ram_gb: 64, vram_gb: 24, mem_units: undefined }));
 r = (await keep('settings'));
 check('settings typed as sold (64, 24) are read as 64 GB and 24 GB', r.settings.ram_gb === 68.7 && r.settings.vram_gb === 25.8 && /64 GB RAM, 24 GB/.test(r.say), r.say);
-check('...and converted only once', (await keep('settings')).settings.vram_gb === 25.8);
+check('...and reading settings never writes the file', JSON.parse(fs.readFileSync(hk, 'utf8')).ram_gb === 64);
+(await keep('settings', '--set', 'engine=lmstudio'));
+check('...the next real change saves the converted values once', JSON.parse(fs.readFileSync(hk, 'utf8')).vram_gb === 25.8 && (await keep('settings')).settings.vram_gb === 25.8);
+check('an unknown command answers in JSON and exits with an error', (await keep('nonsense')).ok === false);
+(await keep('settings', '--set', 'engine=ollama'));
 
 console.log('picks log');
 r = (await keep('picks'));
