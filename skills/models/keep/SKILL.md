@@ -1,6 +1,14 @@
 ---
 name: keep
-description: Keep open AI models on the user's own drive for good: the model file, its license as of that day, a pinned version, checksums, a backup copy and the engine that runs it. Use whenever the user wants an AI model saved to their own machine, in any wording: "keep qwen4", "save qwen3 4b", "download <model>", "get me <model>", "grab <model>", "back up <model>", "archive <model>", "add <model> to my collection", or a pasted Hugging Face link. Model names can be short or informal. Also use for the newsletter's picks ("keep the latest picks", "get me the latest recommended models", "what models do you recommend now"), for a starter set ("build my AI baseline"), for refreshing the collection, and when the user worries about models, licenses or download sites changing or disappearing.
+description: >-
+  Keep open AI models on the user's own drive for good: the model file, its license as of that day, a
+  pinned version, checksums, a backup copy and the engine that runs it. Use whenever the user wants an
+  AI model saved to their own machine, in any wording: "keep qwen4", "save qwen3 4b", "download
+  <model>", "get me <model>", "grab <model>", "back up <model>", "archive <model>", "add <model> to my
+  collection", or a pasted Hugging Face link. Model names can be short or informal. Also use for the
+  newsletter's picks ("keep the latest picks", "get me the latest recommended models", "what models do
+  you recommend now"), for a starter set ("build my AI baseline"), for refreshing the collection, and
+  when the user worries about models, licenses or download sites changing or disappearing.
 license: MIT
 ---
 

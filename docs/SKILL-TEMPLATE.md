@@ -7,7 +7,10 @@ This file lives in `docs/` on purpose: anything named SKILL.md inside `skills/` 
 ```markdown
 ---
 name: skill-name
-description: What it does, in one sentence, then when to use it, including the phrases a user would actually say. Under 1024 characters.
+description: >-
+  What it does, in one sentence, then when to use it, including the phrases a user would actually
+  say. Under 1024 characters. Keep the ">-" line and indent every line by two spaces, so colons and
+  quotes in the text cannot break the header.
 license: MIT
 ---
 
@@ -40,3 +43,4 @@ Checklist before adding a skill to The Keep:
 2. Asks before anything that downloads, spends, changes or deletes.
 3. No em dashes, no hype, written for someone who has never heard of the topic.
 4. Added to the README index and CHANGELOG, with a link to the post that explains it.
+5. Installed from GitHub with `pi install git:github.com/Daeliel/the-keep` and loaded with no skill warnings.
