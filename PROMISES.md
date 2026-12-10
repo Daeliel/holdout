@@ -22,7 +22,7 @@ Four signals decide whether the worry in the December piece was right. Each line
 | Signal | Where it stood in December 2026 | What would count as bad news |
 | --- | --- | --- |
 | Regulators attach conditions to the deal | Deal announced September 3, not yet approved; expected to close in the first half of 2027 | Approval with conditions that limit openness, or Nvidia walking back its openness pledge |
-| Chips from AMD, Apple and others keep getting the same optimized builds on day one | Builds for other chips appear alongside Nvidia ones | Other chips' builds arriving late, getting less prominence, or disappearing |
+| Getting or running models starts to depend on specific hardware | Open models run on Nvidia, AMD and Apple chips and on plain CPUs; no major model needs one maker's hardware | A major model or hub that works only on one maker's hardware or in one company's cloud |
 | The public license tracker keeps ticking the restrictive way | [37 license changes on open models, 9 more restrictive](https://aiwiki.ai/tools/open_models/license_changes) | The restrictive count growing faster than the permissive one |
 | A new AI law ties renting compute or downloading models to a verified identity | Microsoft asked Congress on December 8 for a 2027 AI safety law, including [know-your-customer checks at cloud providers](https://www.techtimes.com/articles/332383/20261209/microsofts-brad-smith-asks-congress-ai-safety-law-making-cloud-providers-screen-compute-buyers.htm); open-weight models spared from pre-release review | Identity checks spreading from frontier models to open-weight downloads or ordinary compute, or any registry of who runs which model |
 
