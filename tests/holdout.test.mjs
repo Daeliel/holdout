@@ -1,5 +1,5 @@
-// Tests for skills/models/keep/scripts/keep.mjs against a fake Hugging Face.
-// Run: node tests/keep.test.mjs
+// Tests for skills/models/holdout/scripts/holdout.mjs against a fake Hugging Face.
+// Run: node tests/holdout.test.mjs
 import http from 'node:http';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -9,7 +9,7 @@ import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const KEEP = path.join(ROOT, 'skills', 'models', 'keep', 'scripts', 'keep.mjs');
+const KEEP = path.join(ROOT, 'skills', 'models', 'holdout', 'scripts', 'holdout.mjs');
 const GB = 1e9, MB = 1e6;
 
 // ---------- fake content ----------
@@ -187,11 +187,11 @@ process.exit(1);
 fs.writeFileSync(FAKE_LMS, `import fs from 'node:fs'; import path from 'node:path';
 const [cmd, ...a] = process.argv.slice(2);
 if (cmd === 'version') { console.log('lms 0.0.47'); process.exit(0); }
-if (cmd === 'import') { const [file, flag] = a; if (!fs.existsSync(file)) process.exit(1); if (flag === '--hard-link' && process.env.FAKE_LMS_NO_HARDLINK) process.exit(1); fs.appendFileSync(path.join(process.env.FAKE_DIR, 'lms-imports'), flag + ' ' + a[3] + '\\n'); process.exit(0); }
+if (cmd === 'import') { const [file, flag] = a; if (!fs.existsSync(file)) process.exit(1); if (flag === '--hard-link' && process.env.FAKE_LMS_NO_HARDLINK) process.exit(1); fs.appendFileSync(path.join(process.env.FAKE_DIR, 'lms-imports'), flag + ' ' + a[3] + ' ' + file + '\\n'); process.exit(0); }
 process.exit(1);
 `);
 fs.writeFileSync(FAKE_NONE, 'process.exit(1);\n');
-const env = { ...process.env, FAKE_DIR: home, KEEP_OLLAMA: FAKE_OLLAMA, KEEP_LMS: FAKE_LMS, KEEP_LLAMA_SERVER: FAKE_NONE, KEEP_NVIDIA_SMI: FAKE_NONE, KEEP_HOME: home, KEEP_HF_BASE: base, KEEP_PICKS_URL: `${base}/picks.md`, KEEP_VERSION_URL: `${base}/package.json`, };
+const env = { ...process.env, FAKE_DIR: home, KEEP_OLLAMA: FAKE_OLLAMA, KEEP_LMS: FAKE_LMS, KEEP_LLAMA_SERVER: FAKE_NONE, KEEP_NVIDIA_SMI: FAKE_NONE, KEEP_HOME: home, KEEP_HF_BASE: base, KEEP_PICKS_URL: `${base}/picks.md`, KEEP_VERSION_URL: `${base}/package.json`, /* Never read this computer's own LM Studio settings or ask Windows about its real disks. */ APPDATA: path.join(home, 'AppData', 'Roaming'), KEEP_LMS_SETTINGS: path.join(home, 'no-lms-settings.json'), KEEP_DRIVE_TYPES: '{}', };
 function keepWith(extra, ...a) {
   return new Promise(resolve => {
     execFile(process.execPath, [KEEP, ...a], { env: { ...env, ...extra }, encoding: 'utf8' }, (err, stdout) => {
@@ -346,9 +346,9 @@ check('detect finds Ollama and LM Studio', /ollama 0\.40\.21/.test((await keep('
 check('register refuses to guess which model', (await keep('register')).ok === false);
 check('register refuses a model that is not kept', /not in your archive/.test((await keep('register', 'Qwen/Qwen3-4B-GGUF')).say));
 r = (await keep('register', 'Qwen/Qwen3-0.6B-GGUF'));
-check('Ollama: starts in the background and warns about the second copy', r.ok && r.background && r.name === 'keep/qwen3-0.6b:q8_0' && /another 0\.0 GB/.test(r.say), r);
+check('Ollama: starts in the background and warns about the second copy', r.ok && r.background && r.name === 'holdout/qwen3-0.6b:q8_0' && /another 0\.0 GB/.test(r.say), r);
 for (let i = 0; i < 40; i++) { await sleep(300); st = (await keep('status')); if (st.state === 'done' || st.state === 'failed') break; }
-check('Ollama: added, with the command to run it', st.state === 'done' && /ollama run keep\/qwen3-0\.6b:q8_0/.test(st.say), st);
+check('Ollama: added, with the command to run it', st.state === 'done' && /ollama run holdout\/qwen3-0\.6b:q8_0/.test(st.say), st);
 check('Ollama: Modelfile points at the archived file, with a 32K context', fs.readFileSync(path.join(dest, 'Modelfile'), 'utf8') === `FROM ${path.join(dest, 'Qwen3-0.6B-Q8_0.gguf')}\nPARAMETER num_ctx 32768\n`);
 check('record still works after register', (await keep('record', 'Qwen/Qwen3-0.6B-GGUF')).ok === true);
 check('Ollama: a second register says it is already there', /already in Ollama/.test((await keep('register', 'Qwen3-0.6B-GGUF')).say));
@@ -361,6 +361,20 @@ for (const spelling of [['lmstudio'], ['lm-studio'], ['lm', 'studio']]) {
 }
 r = (await keepWith({ FAKE_LMS_NO_HARDLINK: '1' }, 'register', 'Qwen/Qwen3-0.6B-GGUF'));
 check('LM Studio: falls back to a symbolic link', r.ok && r.linked === 'symbolic-link', r);
+// The archive sits on another disk than LM Studio's folder, the second copy on the same one: link the second copy.
+const lmsSet = path.join(home, 'lms-settings.json'); const lmsDir = path.join(second, 'lms-models');
+fs.writeFileSync(lmsSet, JSON.stringify({ downloadsFolder: lmsDir }));
+const disks = { KEEP_LMS_SETTINGS: lmsSet, KEEP_DEVICES: JSON.stringify({ [archive]: 'disk-D', [second]: 'disk-F' }) };
+r = (await keepWith(disks, 'register', 'Qwen/Qwen3-0.6B-GGUF'));
+check('LM Studio: hard-links the second copy when only it shares a drive with LM Studio', r.ok && r.linked === 'hard-link' && r.linked_from === path.join(second, 'Qwen3-0.6B-GGUF') && /second copy/.test(r.say), r);
+r = (await keepWith({ ...disks, KEEP_DRIVE_TYPES: JSON.stringify({ [archive]: 'HDD', [second]: 'HDD' }), FAKE_LMS_NO_HARDLINK: '1' }, 'register', 'Qwen/Qwen3-0.6B-GGUF'));
+check('LM Studio: warns when the linked copy is on a hard drive', r.ok && r.drive === 'HDD' && /hard drive/.test(r.say), r);
+r = (await keepWith({ ...disks, KEEP_DRIVE_TYPES: JSON.stringify({ [archive]: 'SSD', [second]: 'HDD' }), KEEP_DEVICES: JSON.stringify({ [archive]: 'disk-C', [second]: 'disk-D', [lmsDir]: 'disk-F' }), FAKE_LMS_NO_HARDLINK: '1' }, 'register', 'Qwen/Qwen3-0.6B-GGUF'));
+check('LM Studio: a symbolic link prefers the copy on an SSD', r.ok && r.linked === 'symbolic-link' && r.linked_from === path.join(archive, 'Qwen3-0.6B-GGUF') && !/hard drive/.test(r.say), r);
+fs.mkdirSync(path.join(lmsDir, 'Qwen', 'Qwen3-4B-GGUF'), { recursive: true });
+r = (await keepWith({ KEEP_LMS_SETTINGS: lmsSet }, 'check', 'Qwen/Qwen3-4B-GGUF'));
+check('check looks in LM Studio\'s custom models folder', r.elsewhere.includes(path.join(lmsDir, 'Qwen', 'Qwen3-4B-GGUF')), r);
+
 r = (await keep('register', 'Qwen/Qwen3-0.6B-GGUF', '--engine', 'ollama'));
 check('--engine overrides the saved engine for one run', r.ok && r.engine === 'ollama', r);
 (await keep('settings', '--set', 'engine=llama.cpp'));

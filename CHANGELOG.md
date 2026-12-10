@@ -2,6 +2,19 @@
 
 New kits and changes, newest first.
 
+## 0.9.0 (2026-12-10)
+
+- The skill is now called holdout. Say `get <model>`, `get the latest picks` or `add <model> to my holdout`. The old `keep` wording still works.
+- The script is now `holdout.mjs` in `skills/models/holdout`. The installer still finds installs that use the old `keep` folder.
+- New Ollama models are named `holdout/<model>`, and Pi's provider is `holdout-lmstudio` or `holdout-ollama`. Uninstall removes both the new and the old names.
+- New 90s-style banner and `holdout.nfo`; new slogan: Run it. Keep it. Own it.
+- PROMISES.md now tracks the weekly piece and the weekly From the Vault note.
+- LM Studio: `register` now links from whichever kept copy shares a drive with LM Studio's models folder (the second copy, too), finds a custom LM Studio models folder, prefers a copy on an SSD and warns when the linked copy is on a hard drive.
+- The December pick and the large starter model are now OpenUncensored's Qwen4-35B-A3B build (Apache 2.0), replacing DealignAI's build, which carries its own custom license.
+- Picks now name every shared-memory machine a model fits on: a Mac, Nvidia's DGX Spark or an AMD Ryzen AI Max PC.
+- PROMISES.md watches a fourth signal: whether a new AI law ties renting compute or downloading models to a verified identity.
+- README: the Holdout name and rampart logo belong to Jurica Dujmović and aren't covered by the MIT license.
+
 ## 0.8.0 (2026-12-09)
 
 - The Keep is now The Holdout. The repository lives at https://github.com/Daeliel/holdout, and the old address forwards there.

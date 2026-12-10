@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// keep.mjs: the deterministic half of The Holdout's "keep" skill.
+// holdout.mjs: the deterministic half of The Holdout's "holdout" skill.
 // The agent talks to the user; this script does the measuring, matching,
 // downloading, checking and record keeping, so results never depend on how
 // well a model does arithmetic. No dependencies beyond Node.js 18 or newer.
@@ -33,7 +33,7 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 
-const VERSION = '0.8.0';
+const VERSION = '0.9.0';
 const HF = (process.env.KEEP_HF_BASE || 'https://huggingface.co').replace(/\/$/, '');
 const PICKS_URL = process.env.KEEP_PICKS_URL || 'https://raw.githubusercontent.com/Daeliel/holdout/main/picks/PICKS.md';
 const VERSION_URL = process.env.KEEP_VERSION_URL || 'https://raw.githubusercontent.com/Daeliel/holdout/main/package.json';
@@ -138,6 +138,39 @@ function writeJSON(p, v) {
 }
 function freeBytes(dir) {
   try { let d = dir; while (!fs.existsSync(d)) d = path.dirname(d); const s = fs.statfsSync(d); return s.bavail * s.bsize; } catch { return null; }
+}
+// LM Studio's models folder: its own setting when it has one (a custom folder), otherwise the default.
+function lmsModelsDir() {
+  const files = [process.env.KEEP_LMS_SETTINGS, path.join(HOME, '.lmstudio', 'settings.json'),
+    process.env.APPDATA && path.join(process.env.APPDATA, 'LM Studio', 'settings.json'),
+    path.join(HOME, 'Library', 'Application Support', 'LM Studio', 'settings.json')].filter(Boolean);
+  for (const f of files) { const j = readJSON(f); if (j && typeof j.downloadsFolder === 'string' && j.downloadsFolder.trim()) return path.resolve(j.downloadsFolder); }
+  return path.join(HOME, '.lmstudio', 'models');
+}
+// Tests describe disks with KEEP_DEVICES and KEEP_DRIVE_TYPES: JSON objects that map a folder prefix to a value.
+function byPrefix(envName, p) {
+  try { const m = JSON.parse(process.env[envName] || 'null'); if (!m) return undefined; const r = path.resolve(p);
+    const hit = Object.keys(m).filter(k => r === path.resolve(k) || r.startsWith(path.resolve(k) + path.sep)).sort((a, b) => b.length - a.length)[0];
+    return hit === undefined ? null : m[hit]; } catch { return undefined; }
+}
+// Which disk a folder is on, so a hard link is only tried where it can work.
+function deviceOf(p) {
+  const t = byPrefix('KEEP_DEVICES', p); if (t !== undefined) return t;
+  try { let d = path.resolve(p); while (!fs.existsSync(d)) { const up = path.dirname(d); if (up === d) return null; d = up; } return fs.statSync(d).dev; } catch { return null; }
+}
+// SSD or HDD where Windows can tell; null when unknown.
+const DRIVE_TYPES = {};
+function driveType(p) {
+  const t = byPrefix('KEEP_DRIVE_TYPES', p); if (t !== undefined) return t ? String(t).toUpperCase() : null;
+  const letter = path.parse(path.resolve(p)).root.replace(/[\\/:]+$/, '').toUpperCase();
+  if (process.platform !== 'win32' || !/^[A-Z]$/.test(letter)) return null;
+  if (letter in DRIVE_TYPES) return DRIVE_TYPES[letter];
+  let type = null;
+  try {
+    const r = spawnSync('powershell', ['-NoProfile', '-Command', `$n = (Get-Partition -DriveLetter ${letter} | Get-Disk).Number; (Get-PhysicalDisk | Where-Object DeviceId -eq $n).MediaType`], { encoding: 'utf8', windowsHide: true, timeout: 15000 });
+    const v = String(r.stdout || '').trim().toUpperCase(); if (v === 'SSD' || v === 'HDD') type = v;
+  } catch { /* unknown */ }
+  return (DRIVE_TYPES[letter] = type);
 }
 function cmpVer(a, b) { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); } return 0; }
 
@@ -420,7 +453,7 @@ function needKept(s, pos, opt, what) {
   const target = pos[0] || (opt.dest && opt.dest !== true ? path.basename(String(opt.dest)) : null);
   if (!target) fail(`${what} needs the model: the repo id (owner/name) or its folder name in your archive.`);
   const job = keptJob(s, target);
-  if (!job) fail(`${target} is not in your archive, or it was kept before this version of The Holdout. Keep it with download first.`);
+  if (!job) fail(`${target} is not in your archive, or it was kept before this version of The Holdout. Get it with download first.`);
   if (job.state !== 'done') fail(`${target} has not finished downloading and checking yet. Follow it with status.`);
   return job;
 }
@@ -666,9 +699,9 @@ const commands = {
     const [owner, name] = String(repo || '/').split('/');
     const spots = [
       path.join(HOME, '.cache', 'huggingface', 'hub', `models--${owner}--${name}`),
-      path.join(HOME, '.lmstudio', 'models', owner, name), path.join(HOME, '.cache', 'lm-studio', 'models', owner, name),
+      path.join(lmsModelsDir(), owner, name), path.join(HOME, '.lmstudio', 'models', owner, name), path.join(HOME, '.cache', 'lm-studio', 'models', owner, name),
       path.join(HOME, '.ollama', 'models', 'manifests', 'hf.co', owner, name),
-    ].filter(p => fs.existsSync(p));
+    ].filter((p, i, all) => all.indexOf(p) === i && fs.existsSync(p));
     out({ ok: true, kept, elsewhere: spots, say: kept ? `${repo} is already in your archive.` : spots.length ? `Not in your archive yet, but a copy exists at ${spots.join(', ')}.` : `${repo} is not in your archive yet.` });
   },
   async download({ pos, opt }) {
@@ -782,7 +815,7 @@ const commands = {
       if (!ggufs.length) return out({ ok: false, say: 'Ollama needs a GGUF file, and this model was kept in another format.' });
       if (run('ollama', ['--version']) === null) return out({ ok: false, say: 'Ollama is not installed or not on the PATH, so the model stays in your archive only.' });
       const quant = (groupFiles(job.files, 'gguf')[0] || {}).quant || 'latest';
-      const name = `keep/${repoName.toLowerCase().replace(/-gguf$/, '').replace(/[^a-z0-9._-]+/g, '-')}:${quant.toLowerCase()}`;
+      const name = `holdout/${repoName.toLowerCase().replace(/-gguf$/, '').replace(/[^a-z0-9._-]+/g, '-')}:${quant.toLowerCase()}`;
       if (run('ollama', ['show', name, '--modelfile']) !== null) return out({ ok: true, engine: 'ollama', name, already: true, say: `It is already in Ollama as ${name}. Run it with: ollama run ${name}` });
       const split = ggufs.length > 1;
       const from = split ? path.join(path.dirname(ggufs[0]), path.basename(ggufs[0]).replace(/-\d{5}-of-\d{5}\.gguf$/i, '-*.gguf')) : ggufs[0];
@@ -805,22 +838,38 @@ const commands = {
     if (/^lm$|^lms$|lm[ -]?studio/.test(engine)) {
       if (!ggufs.length) return out({ ok: false, say: 'LM Studio needs a GGUF file here, and this model was kept in another format.' });
       if (run('lms', ['version']) === null) return out({ ok: false, say: 'LM Studio\'s lms command was not found. Open LM Studio once, then run register again.' });
-      let how = null, already = false;
-      for (const flag of ['--hard-link', '--symbolic-link']) {
-        let okAll = true;
-        for (const g of ggufs) {
-          const r = sh('lms', ['import', g, flag, '--user-repo', `${owner}/${repoName}`, '--yes'], { timeout: 120000 });
+      // Link instead of copying. A hard link only works on the same disk as LM Studio's models folder, so try every
+      // kept copy (the archive and the second copy) on that disk first. A symbolic link works across disks but needs
+      // Windows Developer Mode; prefer a copy on an SSD for it, because some models read from disk while they run.
+      const lmsDir = lmsModelsDir(); const lmsDev = deviceOf(lmsDir);
+      const secondDir = s.second_copy ? path.join(s.second_copy, path.basename(job.dest)) : null;
+      const copies = [{ where: 'archive copy', dir: job.dest }].concat(secondDir ? [{ where: 'second copy', dir: secondDir }] : [])
+        .map(c => ({ ...c, files: ggufs.map(g => path.join(c.dir, path.relative(job.dest, g))), dev: deviceOf(c.dir), type: driveType(c.dir) }))
+        .filter(c => c.files.every(f => fs.existsSync(f)));
+      const speed = c => (c.type === 'SSD' ? 0 : c.type === 'HDD' ? 2 : 1);
+      const sameDisk = c => c.dev === null || lmsDev === null || c.dev === lmsDev;
+      const tries = [...copies].filter(sameDisk).sort((a, b) => speed(a) - speed(b)).map(c => [c, '--hard-link'])
+        .concat([...copies].sort((a, b) => speed(a) - speed(b)).map(c => [c, '--symbolic-link']));
+      let linked = null;
+      for (const [c, flag] of tries) {
+        let okAll = true, already = false;
+        for (const f of c.files) {
+          const r = sh('lms', ['import', f, flag, '--user-repo', `${owner}/${repoName}`, '--yes'], { timeout: 120000 });
           if (r.status !== 0) {
             if (/already exists|exists already|file exists/i.test(`${r.stderr || ''} ${r.stdout || ''}`)) { already = true; continue; }
             okAll = false; break;
           }
         }
-        if (okAll) { how = flag; break; }
+        if (already && okAll) return out({ ok: true, engine: 'lm studio', linked: 'already', say: `${owner}/${repoName} is already in LM Studio.` });
+        if (okAll) { linked = { c, how: flag.slice(2) }; break; }
       }
-      if (already && !how) how = 'already';
-      if (how === 'already' || (already && how)) return out({ ok: true, engine: 'lm studio', linked: 'already', say: `${owner}/${repoName} is already in LM Studio.` });
-      if (how) return out({ ok: true, engine: 'lm studio', linked: how.slice(2), say: `Added to LM Studio as ${owner}/${repoName}, linked to your archive copy (no second copy on disk). Find it in LM Studio's model list.` });
-      return out({ ok: false, engine: 'lm studio', say: `LM Studio could not link to the file, usually because your archive and LM Studio's model folder are on different drives and Windows needs Developer Mode for links there. Ask the user before copying instead: run lms import "${ggufs[0]}" --copy --user-repo ${owner}/${repoName} --yes, which uses another ${fmtGB(job.files.reduce((t, f) => t + f.size, 0))} GB.` });
+      if (linked) {
+        const { c, how } = linked;
+        const slow = c.type === 'HDD' ? ' That copy is on a hard drive. Models that read from disk while they run, such as Qwen4 with its large lookup table, can be several times slower from a hard drive than from an SSD. Keeping a copy on an SSD and linking that one fixes it.' : '';
+        return out({ ok: true, engine: 'lm studio', linked: how, linked_from: c.dir, drive: c.type, say: `Added to LM Studio as ${owner}/${repoName}, linked to your ${c.where} in ${c.dir} (no extra copy on disk). Find it in LM Studio's model list.${slow}` });
+      }
+      const size = fmtGB(job.files.reduce((t, f) => t + f.size, 0));
+      return out({ ok: false, engine: 'lm studio', lms_models_dir: lmsDir, say: `LM Studio could not link to the file. Your copies are on a different drive from LM Studio's model folder (${lmsDir}), and Windows needs Developer Mode for links between drives. Two ways out: keep your second copy on the same drive as that folder, or turn on Developer Mode. Or, with the user's OK, copy it: lms import "${(copies[0] || { files: ggufs }).files[0]}" --copy --user-repo ${owner}/${repoName} --yes, which uses another ${size} GB.` });
     }
     if (/llama/.test(engine)) {
       return out({ ok: true, engine: 'llama.cpp', say: `Nothing to add: llama.cpp runs the file straight from your archive. For example: llama-server -m "${ggufs[0] || job.dest}"` });

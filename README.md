@@ -4,25 +4,36 @@
 Skills, apps, unlocks and models from my lab, built and backed up on my own hardware.
 
 ```text
-+-----------------------------------------------------------------------------+
-|                                                                             |
-|   _____  _   _  _____     _   _   ___   _      ____    ___   _   _  _____   |
-|  |_   _|| | | || ____|   | | | | / _ \ | |    |  _ \  / _ \ | | | ||_   _|  |
-|    | |  | |_| ||  _|     | |_| || | | || |    | | | || | | || | | |  | |    |
-|    | |  |  _  || |___    |  _  || |_| || |___ | |_| || |_| || |_| |  | |    |
-|    |_|  |_| |_||_____|   |_| |_| \___/ |_____||____/  \___/  \___/   |_|    |
-|                                                                             |
-|                Anything you take from The Holdout, you keep.                |
-+-----------------------------------------------------------------------------+
+     ▄▄▄▄   ▄▄▄▄   ▄▄▄▄   ▄▄▄▄   ▄▄▄▄   ▄▄▄▄   ▄▄▄▄   ▄▄▄▄   ▄▄▄▄   ▄▄▄▄
+ ░▒▓██████████████████████████████████████████████████████████████████████▓▒░
+
+                       ──═══════[  t  h  e  ]═══════──
+
+   ██    ██   ▄████▄   ██        ██████▄    ▄████▄   ██    ██  ████████
+   ██▓   ██▓ ██▀  ▀██  ██▓       ██   ▀██  ██▀  ▀██  ██▓   ██▓  ▓▓██▓▓▓▓
+   ██▄▄▄▄██▓▒██    ██▓ ██▓▒      ██    ██▓ ██    ██▓ ██▓▒  ██▓▒  ▒██▓▒▒▒▒
+   ██▀▀▀▀██▓▒██    ██▓▒██▓▒░     ██    ██▓▒██    ██▓▒██▓▒░ ██▓▒░  ██▓▒░░░░
+   ██▓▓▓▓██▓▒██▄  ▄██▓▒██▓▒░     ██   ▄██▓▒██▄  ▄██▓▒██▄▒░▄██▓▒░  ██▓▒░
+   ██▓▒▒▒██▓▒░▀████▀▓▓▒████████  ██████▀▓▓▒░▀████▀▓▓▒░▀████▀▓▓▒░  ██▓▒░
+    ▓▓▒░░░▓▓▒░ ▓▓▓▓▓▓▒▒░▓▓▓▓▓▓▓▓  ▓▓▓▓▓▓▓▒▒░ ▓▓▓▓▓▓▒▒░ ▓▓▓▓▓▓▒▒░   ▓▓▒░
+     ▒▒░   ▒▒░  ▒▒▒▒▒▒░░ ▒▒▒▒▒▒▒▒  ▒▒▒▒▒▒▒░░  ▒▒▒▒▒▒░░  ▒▒▒▒▒▒░░    ▒▒░
+      ░░    ░░   ░░░░░░   ░░░░░░░░  ░░░░░░░    ░░░░░░    ░░░░░░      ░░
+
+                     ·  Run it  ·  Keep it  ·  Own it  ·
+
+ ░▒▓██████████████████████████████████████████████████████████████████████▓▒░
+     ▀▀▀▀   ▀▀▀▀   ▀▀▀▀   ▀▀▀▀   ▀▀▀▀   ▀▀▀▀   ▀▀▀▀   ▀▀▀▀   ▀▀▀▀   ▀▀▀▀
 ```
+
+The full release notes, 90s style: [holdout.nfo](holdout.nfo) (or [holdout-dos.nfo](holdout-dos.nfo) for a real NFO viewer)
 
 Every kit here is free, open and runs on hardware you own. Each one links to the piece that explains why it exists and when to use it. Those pieces live in my newsletter: [read.juricadujmovic.com](https://read.juricadujmovic.com).
 
 ## Read before you install
 
-Skills can tell an AI agent to run commands on your machine. Read a skill before you install it. Every skill in The Holdout asks before it downloads, changes or deletes anything, and none of them handle your passwords or access tokens. The one exception is on purpose: when you tell the keep skill to "keep the latest picks", that is your yes, and it starts the downloads right away while showing you each one so you can stop it.
+Skills can tell an AI agent to run commands on your machine. Read a skill before you install it. Every skill in The Holdout asks before it downloads, changes or deletes anything, and none of them handle your passwords or access tokens. The one exception is on purpose: when you tell the holdout skill to "get the latest picks", that is your yes, and it starts the downloads right away while showing you each one so you can stop it.
 
-The keep skill also runs a small script of mine, [keep.mjs](skills/models/keep/scripts/keep.mjs), when your computer has Node.js 18 or newer (every Pi install does). It has no outside dependencies and fits in one read, so you can check exactly what it does. Without Node.js, the skill falls back to plain step-by-step instructions ([MANUAL.md](skills/models/keep/MANUAL.md)).
+The holdout skill also runs a small script of mine, [holdout.mjs](skills/models/holdout/scripts/holdout.mjs), when your computer has Node.js 18 or newer (every Pi install does). It has no outside dependencies and fits in one read, so you can check exactly what it does. Without Node.js, the skill falls back to plain step-by-step instructions ([MANUAL.md](skills/models/keep/MANUAL.md)).
 
 ## Works best with a capable model
 
@@ -32,7 +43,7 @@ Skills are instructions that an AI model reads and carries out, so the result de
 
 | Kit | Type | What it does | The story behind it |
 |---|---|---|---|
-| [keep](skills/models/keep/SKILL.md) | Skill | Type `keep <model name>`, or `keep the latest picks`, and the model is yours for good: saved to your own drive with its license, a pinned version, checksums and a backup copy. Say it however you like: save, download, get, archive | [Read the piece](https://read.juricadujmovic.com) |
+| [holdout](skills/models/holdout/SKILL.md) | Skill | Type `get <model name>`, `get the latest picks` or `add <model name> to my holdout`, and the model is yours for good: saved to your own drive with its license, a pinned version, checksums and a backup copy. Say it however you like: get, save, download, keep, archive | [Read the piece](https://read.juricadujmovic.com) |
 
 ### Also from the lab (separate repos)
 
@@ -95,5 +106,7 @@ You decide what you download, install and run, and that responsibility stays wit
 ## License
 
 Everything in this repository is MIT licensed unless a folder says otherwise. Models carry their own license, which can be limited by the license of the model they were built on. Check each model card.
+
+The Holdout name and the rampart logo belong to Jurica Dujmović and are not covered by the MIT license. You're welcome to use them to link to or write about The Holdout, but not to brand your own project or product.
 
 *Not your weights, not your AI.*

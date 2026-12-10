@@ -5,7 +5,7 @@ labels: skill-problem
 ---
 
 **Which skill, and what did you ask it?**
-(For example: keep, "keep qwen4".)
+(For example: holdout, "get qwen4".)
 
 **Which agent and which model ran it?**
 (For example: Pi with Qwen3-4B Q4_K_M in Ollama. Small models are the ones I most want to hear about.)

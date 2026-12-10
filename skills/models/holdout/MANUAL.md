@@ -1,12 +1,12 @@
-# Keep your AI, step by step (without Node.js)
+# Your holdout, step by step (without Node.js)
 
 This is the fallback for machines without Node.js 18 or newer. It does the same job as the helper script, with plain commands instead. It works, but it leans more on the model running it, so take extra care with every number and check.
 
-Goal: open models the user owns outright, that keep working if a download site, a license or a policy changes. Each model is saved with the exact terms it came under, the engine that runs it, and proof the files are intact.
+Goal: a holdout, the user's own collection of open models they own outright, that keep working if a download site, a license or a policy changes. Each model is saved with the exact terms it came under, the engine that runs it, and proof the files are intact.
 
-The everyday use is one short line: `keep <model>`. Everything else is remembered.
+The everyday use is one short line: `get <model>`, or `add <model> to my holdout`. Everything else is remembered.
 
-Users will phrase it many ways: keep, save, download, get, grab, back up, archive, add to my collection. Treat them all as the same request. Treat informal model names the same way: "qwen 4", "the new uncensored qwen" and "Qwen4-35B" all go through the name search below.
+Users will phrase it many ways: get, add to my holdout, save, keep, download, grab, back up, archive, add to my collection. Treat them all as the same request. Treat informal model names the same way: "qwen 4", "the new uncensored qwen" and "Qwen4-35B" all go through the name search below.
 
 ## Rules
 
@@ -75,13 +75,13 @@ For a short name that is not in the log, such as "qwen3 4b":
 3. Put the top match in the download confirmation, with up to two alternatives (uploader, downloads, last update). The user's yes to the confirmation covers the choice.
 4. If nothing matches clearly, say so and ask for a link. Never pick silently.
 
-## Keep one model: "keep <model>"
+## Get one model: "get <model>" or "add <model> to my holdout"
 
 1. **Load settings.** Set them up first if the file is missing.
 2. **Find the model** from the name, as above.
 3. **Check what is already on disk.** Look in the Ollama models folder (`~/.ollama/models`), LM Studio's models folder (`~/.lmstudio/models` or `~/.cache/lm-studio/models`), the Hugging Face cache (`~/.cache/huggingface/hub`) and the archive's MANIFEST.md. If the model is already archived, say so and stop. If a copy sits in one of the other folders, offer to archive that copy instead of downloading again.
 4. **Pick the file.** Many repositories hold the same model in several sizes (GGUF quantizations such as Q4_K_M, Q6_K, Q8_0), plus extras like vision projectors or draft models. Never download a whole repository: it can be hundreds of gigabytes. List the model files with their sizes and pick the largest one that fits the saved memory with a few gigabytes left for context. Smaller quantizations such as IQ2 or Q3 are weaker; say so if they are the only fit. Include extras such as a vision projector (`mmproj`) only if the user wants that feature. If the user named a file, take that file. If the model came from the picks log, start from the log's file; if it does not fit the saved memory, take the largest file from the same repo that does, and say so.
-5. **Confirm once.** For example: "Keep dealignai/Qwen4-35B-A3B-UNCENSORED-GGUF, file Qwen4-35B-A3B-Q4_K_M.gguf (37.4 GB, custom license: personal use allowed) to D:/AI-archive/Qwen4-35B-A3B-UNCENSORED? Second copy to E:/AI-archive-copy. Alternatives: ..."
+5. **Confirm once.** For example: "Keep OpenUncensored/Qwen4-35B-A3B-Uncensored-GGUF, file Qwen4-35B-A3B-Uncensored-Q4_K_M.gguf (36.0 GB, Apache 2.0) to D:/AI-archive/Qwen4-35B-A3B-Uncensored? Second copy to E:/AI-archive-copy. Alternatives: ..."
 6. **Download, pinned to an exact revision.** Record the repository id and the exact commit hash, so the archive can always be matched to its source: `hf download <repo> <file> --revision <commit> --local-dir <archive>/<model>`. Fetch the LICENSE and README the same way.
 
    **Show progress while it downloads.** A shell command's output usually appears only when it finishes, so a long download looks frozen. Never run it in the foreground. Instead:
@@ -99,13 +99,13 @@ For a short name that is not in the log, such as "qwen3 4b":
 
 Keeping a model puts the file in the archive. Engines find it like this:
 
-- **Ollama:** create a file named `Modelfile` in the model's archive folder with one line, `FROM <full path to the .gguf file>`, then run `ollama create keep/<model-name>:<quant> -f "<path to Modelfile>"`. Tell the user first that Ollama copies the file into its own store, so it needs the model's size again in free space on Ollama's drive. Check with `ollama list`.
-- **LM Studio:** run `lms import "<path to the .gguf file>" --hard-link --user-repo <owner>/<name> --yes`. If that fails, try `--symbolic-link` instead of `--hard-link`. Never run `lms import` without one of these flags: by default it moves the file out of the archive. Copying with `--copy` uses the model's size again, so ask first.
+- **Ollama:** create a file named `Modelfile` in the model's archive folder with one line, `FROM <full path to the .gguf file>`, then run `ollama create holdout/<model-name>:<quant> -f "<path to Modelfile>"`. Tell the user first that Ollama copies the file into its own store, so it needs the model's size again in free space on Ollama's drive. Check with `ollama list`.
+- **LM Studio:** run `lms import "<path to the .gguf file>" --hard-link --user-repo <owner>/<name> --yes`. The `--user-repo` part matters: LM Studio only lists a model kept two folders deep in its models folder, as `<owner>\<name>\<file>.gguf`. A hard link only works on the same drive as LM Studio's models folder (the `downloadsFolder` in LM Studio's settings.json, or `~/.lmstudio/models`), so if the archive is on another drive, link the second copy when that one shares the drive. If no copy does, try `--symbolic-link`, which needs Developer Mode on Windows. Prefer a copy on an SSD: some models, such as Qwen4, read part of the file from disk while they run and slow down badly on a hard drive. Never run `lms import` without one of these flags: by default it moves the file out of the archive. Copying with `--copy` uses the model's size again, so ask first.
 - **llama.cpp and MLX:** nothing to add. They run the model straight from the archive folder.
 
-## Keep the latest picks: "keep the latest picks"
+## Get the latest picks: "get the latest picks" or "add the latest picks to my holdout"
 
-Also use this path when the user asks for a model without naming one ("keep me a good model", "what should I keep").
+Also use this path when the user asks for a model without naming one ("get me a good model", "what should I get").
 
 1. **Load settings.** Set them up first if the file is missing.
 2. **Fetch the picks log.** If it cannot be fetched here, say so and stop, or offer your own suggestions with the warning from "Build a full baseline".
@@ -113,7 +113,7 @@ Also use this path when the user asks for a model without naming one ("keep me a
 4. **Say what you found,** for example: "Latest picks, 9 December 2026: Qwen4-35B-A3B Uncensored (Q4_K_M, 37.4 GB) and <small pick>." For each, say whether it fits the saved memory and whether it is already in MANIFEST.md.
 5. **Start right away** on the latest picks that fit and are not archived yet: asking for the latest picks is the user's yes. First check that the repo is not gated (`curl -s https://huggingface.co/api/models/<repo>` shows `"gated": false`); if it is gated, tell the user to accept its terms in their browser and stop there. If the main pick does not fit, take the small pick and say why. Check free space first; if it is short, say how much is needed and stop. Before each download starts, print one line with the file, size and destination, so the user can stop it, plus the gentle license note from the picks log section. If the user asked for something narrower ("the latest small model"), take only that.
 6. **Offer the rest.** List older picks from the log that are not in the archive yet, with date, size and whether they fit, and ask which, if any, to add. Archive those only after the user names them.
-7. **Keep each model** with steps 3 to 10 of "Keep one model", skipping the confirmation in step 5. Use the file and commit named in the log, and check the SHA-256 against the log. If it does not fit the saved memory, pick a smaller file from the same repo as in step 4 and say so.
+7. **Get each model** with steps 3 to 10 of "Get one model", skipping the confirmation in step 5. Use the file and commit named in the log, and check the SHA-256 against the log. If it does not fit the saved memory, pick a smaller file from the same repo as in step 4 and say so.
 
 ## Build a full baseline: "build my AI baseline"
 

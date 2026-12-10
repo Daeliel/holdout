@@ -1,7 +1,7 @@
 {
   "name": "holdout",
-  "version": "0.8.0",
-  "description": "Free tools to own your AI and the devices you paid for. Anything you take from The Holdout, you keep.",
+  "version": "0.9.0",
+  "description": "Free tools to own your AI and the devices you paid for. Run it. Keep it. Own it.",
   "keywords": [
     "pi-package",
     "agent-skills",
@@ -20,7 +20,7 @@
     ]
   },
   "scripts": {
-    "test": "node tests/keep.test.mjs"
+    "test": "node tests/holdout.test.mjs"
   },
   "engines": {
     "node": ">=18"

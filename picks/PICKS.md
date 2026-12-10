@@ -1,6 +1,6 @@
 # Model picks
 
-Models recommended in [the newsletter](https://read.juricadujmovic.com), newest first. The [keep](../skills/models/keep/SKILL.md) skill reads this file when you ask it to "keep the latest picks", and prefers these builds when you name one of them.
+Models recommended in [the newsletter](https://read.juricadujmovic.com), newest first. The [holdout](../skills/models/holdout/SKILL.md) skill reads this file when you ask it to "get the latest picks", and prefers these builds when you name one of them.
 
 Picks are editorial recommendations, tested on my own hardware. They are not an endorsement of the uploader, and the files are not mine. Read the [disclaimer](../README.md#disclaimer) before you download anything.
 
@@ -30,19 +30,19 @@ The skill depends on this layout, so every entry follows it exactly:
 
 ## starters
 
-The models the installer sets up as a reader's first model, one per machine size. The keep skill picks the tier with a fixed rule: the largest tier that runs fully on the graphics card, otherwise the largest that runs with room to spare. `floor` is for machines too small for `small`.
+The models the installer sets up as a reader's first model, one per machine size. The holdout skill picks the tier with a fixed rule: the largest tier that runs fully on the graphics card, otherwise the largest that runs with room to spare. `floor` is for machines too small for `small`.
 
 ### large
 
-- repo: dealignai/Qwen4-35B-A3B-UNCENSORED-GGUF
-- file: Qwen4-35B-A3B-Q4_K_M.gguf
+- repo: OpenUncensored/Qwen4-35B-A3B-Uncensored-GGUF
+- file: Qwen4-35B-A3B-Uncensored-Q4_K_M.gguf
 - params_b: 56.8
 - active_b: 3
-- commit: f4567a7351aac5b54456f2c1d3d7eaecbde0ca36
-- sha256: a7254fdeb94baa5f4f89c28f4c818b27c8042d0fde027da1795ff01ed7f2b42a
-- size_gb: 37.4
-- fits_on: 24 GB graphics card with 32 GB RAM, or a 64 GB Mac
-- license: DealignAI Community Model License v0.3 (personal, research and internal business use)
+- commit: 81a0b3d826fcfb27cdc3a04ee91df94218a451d7
+- sha256: 15de1f950864ffa55ab2dcfe1da06addb69cff87e83538afed2165024d329e05
+- size_gb: 36.0
+- fits_on: 24 GB graphics card with 32 GB RAM, or a 32 GB Mac, DGX Spark or Ryzen AI Max PC
+- license: Apache 2.0
 - status: active
 
 ### mid
@@ -54,7 +54,7 @@ The models the installer sets up as a reader's first model, one per machine size
 - commit: f12a584fecbeb5f20001130d8ecd66c9327ae685
 - sha256: bbef58c37ce88820be9d98b6437f1cf4bac890c947bd55fc7b68e22098574231
 - size_gb: 21.2
-- fits_on: 12 to 16 GB graphics card with 32 GB RAM, or a 32 GB Mac
+- fits_on: 12 to 16 GB graphics card with 32 GB RAM, or a 32 GB Mac, DGX Spark or Ryzen AI Max PC
 - license: Apache 2.0
 - status: active
 
@@ -88,19 +88,19 @@ The models the installer sets up as a reader's first model, one per machine size
 
 ### pick
 
-- repo: dealignai/Qwen4-35B-A3B-UNCENSORED-GGUF
-- file: Qwen4-35B-A3B-Q4_K_M.gguf
+- repo: OpenUncensored/Qwen4-35B-A3B-Uncensored-GGUF
+- file: Qwen4-35B-A3B-Uncensored-Q4_K_M.gguf
 - params_b: 56.8
 - active_b: 3
-- commit: f4567a7351aac5b54456f2c1d3d7eaecbde0ca36
-- sha256: a7254fdeb94baa5f4f89c28f4c818b27c8042d0fde027da1795ff01ed7f2b42a
-- size_gb: 37.4
+- commit: 81a0b3d826fcfb27cdc3a04ee91df94218a451d7
+- sha256: 15de1f950864ffa55ab2dcfe1da06addb69cff87e83538afed2165024d329e05
+- size_gb: 36.0
 - min_gpu_gb: 24
 - min_mac_gb: 32
-- fits_on: 24 GB graphics card or 32 GB Mac
-- aliases: qwen4, qwen 4, qwen4 uncensored, qwen4 35b, qwen4-35b-a3b, dealign qwen4
-- license: DealignAI Community Model License v0.3 (personal, research and internal business use; hosting it as a service needs a written agreement)
-- license_url: https://huggingface.co/dealignai/Qwen4-35B-A3B-UNCENSORED-GGUF/blob/main/LICENSE
+- fits_on: 24 GB graphics card with 32 GB RAM, or a 32 GB Mac, DGX Spark or Ryzen AI Max PC
+- aliases: qwen4, qwen 4, qwen4 uncensored, qwen4 35b, qwen4-35b-a3b, openuncensored qwen4
+- license: Apache 2.0
+- license_url: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored-GGUF
 - status: active
 - piece: https://read.juricadujmovic.com
 
