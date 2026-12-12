@@ -38,8 +38,8 @@ const HF = (process.env.KEEP_HF_BASE || 'https://huggingface.co').replace(/\/$/,
 const PICKS_URL = process.env.KEEP_PICKS_URL || 'https://raw.githubusercontent.com/Daeliel/holdout/main/picks/PICKS.md';
 const VERSION_URL = process.env.KEEP_VERSION_URL || 'https://raw.githubusercontent.com/Daeliel/holdout/main/package.json';
 const HOME = process.env.KEEP_HOME || os.homedir();
-// Settings live in ~/.holdout. Installs from before the rename keep using ~/.the-keep if it is already there.
-const SETTINGS_DIR = fs.existsSync(path.join(HOME, '.holdout')) || !fs.existsSync(path.join(HOME, '.the-keep')) ? path.join(HOME, '.holdout') : path.join(HOME, '.the-keep');
+// Settings live in ~/.holdout.
+const SETTINGS_DIR = path.join(HOME, '.holdout');
 const SETTINGS = path.join(SETTINGS_DIR, 'keep.json');
 const OLD_SETTINGS = path.join(SETTINGS_DIR, 'archive-baseline.json');
 const SELF = fileURLToPath(import.meta.url);

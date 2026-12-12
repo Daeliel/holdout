@@ -33,7 +33,7 @@ Every kit here is free, open and runs on hardware you own. Each one links to the
 
 Skills can tell an AI agent to run commands on your machine. Read a skill before you install it. Every skill in The Holdout asks before it downloads, changes or deletes anything, and none of them handle your passwords or access tokens. The one exception is on purpose: when you tell the holdout skill to "get the latest picks", that is your yes, and it starts the downloads right away while showing you each one so you can stop it.
 
-The holdout skill also runs a small script of mine, [holdout.mjs](skills/models/holdout/scripts/holdout.mjs), when your computer has Node.js 18 or newer (every Pi install does). It has no outside dependencies and fits in one read, so you can check exactly what it does. Without Node.js, the skill falls back to plain step-by-step instructions ([MANUAL.md](skills/models/keep/MANUAL.md)).
+The holdout skill also runs a small script of mine, [holdout.mjs](skills/models/holdout/scripts/holdout.mjs), when your computer has Node.js 18 or newer (every Pi install does). It has no outside dependencies and fits in one read, so you can check exactly what it does. Without Node.js, the skill falls back to plain step-by-step instructions ([MANUAL.md](skills/models/holdout/MANUAL.md)).
 
 ## Works best with a capable model
 
@@ -43,7 +43,7 @@ Skills are instructions that an AI model reads and carries out, so the result de
 
 | Kit | Type | What it does | The story behind it |
 |---|---|---|---|
-| [holdout](skills/models/holdout/SKILL.md) | Skill | Type `get <model name>`, `get the latest picks` or `add <model name> to my holdout`, and the model is yours for good: saved to your own drive with its license, a pinned version, checksums and a backup copy. Say it however you like: get, save, download, keep, archive | [Read the piece](https://read.juricadujmovic.com) |
+| [holdout](skills/models/holdout/SKILL.md) | Skill | Type `get <model name>`, `get the latest picks` or `add <model name> to my holdout`, and the model is yours for good: saved to your own drive with its license, a pinned version, checksums and a backup copy. Say it however you like: get, save, download, keep, archive | [Read the piece](https://read.juricadujmovic.com/p/nvidia-hugging-face-own-your-ai) |
 
 ### Also from the lab (separate repos)
 

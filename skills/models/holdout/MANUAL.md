@@ -20,7 +20,7 @@ Users will phrase it many ways: get, add to my holdout, save, keep, download, gr
 
 ## Settings (asked once)
 
-Settings live in `~/.holdout/keep.json` (installs from before the rename use `~/.the-keep/keep.json`; keep using it if it exists). On Windows, `~` is the user's home folder. If an older `~/.the-keep/archive-baseline.json` exists, use it and save it as `keep.json`. When you save settings, print the full path of the file.
+Settings live in `~/.holdout/keep.json`. On Windows, `~` is the user's home folder. If an older `~/.holdout/archive-baseline.json` exists, use it and save it as `keep.json`. When you save settings, print the full path of the file.
 
 If the file is missing, set it up before anything else:
 

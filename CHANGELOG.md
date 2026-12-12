@@ -2,6 +2,12 @@
 
 New kits and changes, newest first.
 
+## 0.9.1 (2026-12-12)
+
+- The first piece is out: [Nvidia is buying Hugging Face](https://read.juricadujmovic.com/p/nvidia-hugging-face-own-your-ai). PICKS.md, PROMISES.md and the README now link straight to it.
+- PROMISES.md: signal four (identity checks for downloads) now shows a warning, after the TRACE Act was introduced in Congress on December 9.
+- Dropped the old `the-keep` name everywhere: settings live only in `~/.holdout`, and the installer only looks for the current holdout skill in Pi installs from github.com/Daeliel/holdout.
+
 ## 0.9.0 (2026-12-10)
 
 - The skill is now called holdout. Say `get <model>`, `get the latest picks` or `add <model> to my holdout`. The old `keep` wording still works.

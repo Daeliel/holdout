@@ -14,9 +14,7 @@ $ErrorActionPreference = 'Continue'
 $InstallerVersion = '0.9.0'
 $Repo = 'https://github.com/Daeliel/holdout'
 $Issues = 'https://github.com/Daeliel/holdout/issues/new?template=skill-problem.md'
-# Installs from before the rename keep using ~/.the-keep if it is already there.
 $KeepHome = Join-Path $HOME '.holdout'
-if (-not (Test-Path $KeepHome) -and (Test-Path (Join-Path $HOME '.the-keep'))) { $KeepHome = Join-Path $HOME '.the-keep' }
 $RecordFile = Join-Path $KeepHome 'installed.json'
 $PiDir = Join-Path $HOME '.pi\agent'
 $RepoRoot = Split-Path -Parent $PSScriptRoot
@@ -98,11 +96,8 @@ function LmsPath {
 $script:KeepJs = $null
 function FindKeepJs {
   # The copy shipped next to this installer first: Pi's copy can be older and lack commands the installer uses.
-  # New installs: skills\models\holdout\scripts\holdout.mjs. Older installs: skills\models\keep\scripts\keep.mjs.
   $c = @((Join-Path $RepoRoot 'skills\models\holdout\scripts\holdout.mjs'),
-         (Join-Path $PiDir 'git\github.com\Daeliel\holdout\skills\models\holdout\scripts\holdout.mjs'),
-         (Join-Path $PiDir 'git\github.com\Daeliel\holdout\skills\models\keep\scripts\keep.mjs'),
-         (Join-Path $PiDir 'git\github.com\Daeliel\the-keep\skills\models\keep\scripts\keep.mjs'))
+         (Join-Path $PiDir 'git\github.com\Daeliel\holdout\skills\models\holdout\scripts\holdout.mjs'))
   foreach ($p in $c) { if (Test-Path $p) { return $p } }
   return $null
 }
@@ -239,8 +234,8 @@ $NodeOk = $NodeVer -match '^v(\d+)' -and [int]$Matches[1] -ge 18
 $GitOk = Has 'git'
 $PiOk = Has 'pi'
 $PiList = if ($PiOk) { & pi list 2>$null | Out-String } else { '' }
-$KeepPkgOk = $PiList -match 'Daeliel/(holdout|the-keep)'
-$KeepSource = @($PiList -split "`r?`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ -match 'Daeliel/(holdout|the-keep)' }) | Select-Object -First 1
+$KeepPkgOk = $PiList -match 'Daeliel/holdout'
+$KeepSource = @($PiList -split "`r?`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ -match 'Daeliel/holdout' }) | Select-Object -First 1
 $PiClientOk = $PiList -match 'pi-client'
 $LmsExe = LmsPath
 $LmStudioOk = [bool]$LmsExe -or (Test-Path "$env:LOCALAPPDATA\Programs\LM Studio\LM Studio.exe")
@@ -591,9 +586,9 @@ else {
   Check 'Git' (Has 'git') 'git is not on the PATH'
   if ($WantPi) {
     Check 'Pi agent' (Has 'pi') 'pi is not on the PATH; open a new window and try "pi"'
-    Check 'The Holdout skills in Pi' ((& pi list 2>$null | Out-String) -match 'Daeliel/(holdout|the-keep)') 'run: pi install git:github.com/Daeliel/holdout'
+    Check 'The Holdout skills in Pi' ((& pi list 2>$null | Out-String) -match 'Daeliel/holdout') 'run: pi install git:github.com/Daeliel/holdout'
   }
-  $v = Keep @('version'); Check "keep script $($v.installed)" ([bool]$v.ok) 'the keep script did not answer'
+  $v = Keep @('version'); Check "holdout script $($v.installed)" ([bool]$v.ok) 'the holdout script did not answer'
   if ($ModelId) {
     if ($Engine -eq 'lmstudio') {
       $lms = LmsPath

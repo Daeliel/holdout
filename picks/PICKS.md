@@ -102,7 +102,7 @@ The models the installer sets up as a reader's first model, one per machine size
 - license: Apache 2.0
 - license_url: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored-GGUF
 - status: active
-- piece: https://read.juricadujmovic.com
+- piece: https://read.juricadujmovic.com/p/nvidia-hugging-face-own-your-ai
 
 ### small
 
@@ -120,4 +120,4 @@ The models the installer sets up as a reader's first model, one per machine size
 - license: Apache 2.0
 - license_url: https://huggingface.co/HauhauCS/Qwen3.5-9B-Uncensored-HauhauCS-Aggressive
 - status: active
-- piece: https://read.juricadujmovic.com
+- piece: https://read.juricadujmovic.com/p/nvidia-hugging-face-own-your-ai

@@ -65,7 +65,7 @@ Every command prints one JSON object. **Show the user its `say` field exactly as
 - If `status` says **STOP**, the file does not match its published checksum. Do not use it, do not retry, and show the message as it is.
 - Never print, log or save access tokens. Never delete a kept model without the user's yes.
 - Run nothing from the folder the user started in that would leave files there.
-- Never edit the files in `~/.holdout` (or `~/.the-keep` on older installs) or the `.keep-*.json` files in the archive by hand. If you are unsure how to do something with the script, run `help`.
+- Never edit the files in `~/.holdout` or the `.keep-*.json` files in the archive by hand. If you are unsure how to do something with the script, run `help`.
 
 ## First run
 

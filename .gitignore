@@ -16,3 +16,12 @@ nul
 # Local release helper
 ship.bat
 .ship-message
+
+# Local Claude Code files (contain private paths)
+CLAUDE.md
+NOTES.md
+CLAUDE.local.md
+.claude/
+
+# Windows PowerShell cache, never part of the repo
+Microsoft/
