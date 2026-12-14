@@ -30,7 +30,7 @@ const repos = {
   'bartowski/Qwen_Qwen3-4B-GGUF': { sha: SHA.q4b, downloads: 5000, license: 'apache-2.0', files: [fakeFile('Qwen_Qwen3-4B-Q4_K_M.gguf', 2.5 * GB)] },
   'someone/Qwen3-4B-abliterated-GGUF': { sha: SHA.q4b, downloads: 9000, license: 'apache-2.0', files: [fakeFile('x-Q4_K_M.gguf', 2.5 * GB)] },
   'Qwen/Qwen3-14B-GGUF': { sha: SHA.q4b, downloads: 8000, license: 'apache-2.0', files: [fakeFile('Qwen3-14B-Q4_K_M.gguf', 9 * GB)] },
-  'dealignai/Qwen4-35B-A3B-UNCENSORED-GGUF': { sha: SHA.dealign, downloads: 300, license: 'other', files: [fakeFile('Qwen4-35B-A3B-IQ2_XXS.gguf', 22.4 * GB), fakeFile('Qwen4-35B-A3B-Q4_K_M.gguf', 37.4 * GB), fakeFile('Qwen4-35B-A3B-Q6_K.gguf', 51.3 * GB), fakeFile('Qwen4-35B-A3B-Q8_0.gguf', 59.4 * GB), fakeFile('mmproj-Qwen4-35B-A3B-BF16.gguf', 0.9 * GB), fakeFile('mtp-Qwen4-35B-A3B-Q8_0.gguf', 2 * GB)] },
+  'dealignai/Qwen4-35B-A3B-UNCENSORED-GGUF': { sha: SHA.dealign, downloads: 300, license: 'other', files: [fakeFile('Qwen4-35B-A3B-IQ2_XXS.gguf', 22.4 * GB), fakeFile('Qwen4-35B-A3B-Q4_K_M.gguf', 37.4 * GB), fakeFile('Qwen4-35B-A3B-Q6_K.gguf', 51.3 * GB), fakeFile('Qwen4-35B-A3B-Q8_0.gguf', 59.4 * GB), fakeFile('mmproj-Qwen4-35B-A3B-BF16.gguf', 0.9 * GB), fakeFile('mtp-Qwen4-35B-A3B-Q8_0.gguf', 2 * GB), fakeFile('dflash-Qwen4-35B-A3B-Q4_K_M.gguf', 1.6 * GB), fakeFile('Qwen4-35B-A3B-mmproj-F16.gguf', 0.9 * GB)] },
   'test/Qwen4-copy-GGUF': { sha: SHA.copy, downloads: 10, license: 'apache-2.0', files: [fakeFile('Qwen4-35B-A3B-IQ2_XXS.gguf', 22.4 * GB), fakeFile('Qwen4-35B-A3B-Q4_K_M.gguf', 37.4 * GB), fakeFile('Qwen4-35B-A3B-Q8_0.gguf', 59.4 * GB)] },
   'unsloth/Big-GGUF': { sha: SHA.split, downloads: 10, license: 'mit', files: [fakeFile('Q4_K_M/Big-Q4_K_M-00001-of-00002.gguf', 30 * GB), fakeFile('Q4_K_M/Big-Q4_K_M-00002-of-00002.gguf', 20 * GB)] },
   'meta-llama/Gated-GGUF': { sha: SHA.gated, downloads: 10, license: 'llama3', gated: 'auto', files: [realFile('Gated-Q4_K_M.gguf', 1 * MB)] },
@@ -279,7 +279,7 @@ r = (await keep('choose', 'dealignai/Qwen4-35B-A3B-UNCENSORED-GGUF'));
 check('uses the newsletter file and pinned commit', r.ok && r.choice.file === 'Qwen4-35B-A3B-Q4_K_M.gguf' && r.revision === SHA.dealign && r.pinned_by_newsletter, r);
 check('passes the newsletter checksum along', r.choice.sha256_from_log === repos['dealignai/Qwen4-35B-A3B-UNCENSORED-GGUF'].files[1].sha);
 check('custom license gets a gentle note', !r.permissive && /Respecting it is up to you/.test(r.say), r.say);
-check('vision projector and draft files are never candidates', !r.files.some(f => /mmproj|mtp-/.test(f.file)), r.files);
+check('vision projector and draft files are never candidates', !r.files.some(f => /mmproj|mtp-|dflash/.test(f.file)), r.files);
 r = (await keep('choose', 'test/Qwen4-copy-GGUF'));
 check('a 2-bit file that fits the card is passed over for Q4_K_M', r.files.find(f => f.quant === 'IQ2_XXS').fit === 'fast', r.files);
 check('nothing else fits the card alone: Q4_K_M is chosen', r.ok && r.choice.file === 'Qwen4-35B-A3B-Q4_K_M.gguf', r.choice);

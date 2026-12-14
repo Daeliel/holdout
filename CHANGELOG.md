@@ -2,6 +2,11 @@
 
 New kits and changes, newest first.
 
+## 0.9.2 (2026-12-14)
+
+- The holdout skill no longer offers helper files as if they were models. Some repos ship a small "drafter" next to the model (a file that only speeds up the main model and can't run on its own, often named dflash or mtp), and a vision add-on (mmproj). These are now always left out of the file list, so you can't end up downloading one instead of the model.
+- The skill's own version number now matches the release (it still said 0.9.0).
+
 ## 0.9.1 (2026-12-12)
 
 - The first piece is out: [Nvidia is buying Hugging Face](https://read.juricadujmovic.com/p/nvidia-hugging-face-own-your-ai). PICKS.md, PROMISES.md and the README now link straight to it.

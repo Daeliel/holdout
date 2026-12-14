@@ -33,7 +33,7 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 
-const VERSION = '0.9.0';
+const VERSION = '0.9.2';
 const HF = (process.env.KEEP_HF_BASE || 'https://huggingface.co').replace(/\/$/, '');
 const PICKS_URL = process.env.KEEP_PICKS_URL || 'https://raw.githubusercontent.com/Daeliel/holdout/main/picks/PICKS.md';
 const VERSION_URL = process.env.KEEP_VERSION_URL || 'https://raw.githubusercontent.com/Daeliel/holdout/main/package.json';
@@ -380,7 +380,9 @@ async function search(name, s) {
 }
 function isModelFile(p, format) {
   const b = path.basename(p).toLowerCase();
-  if (format === 'gguf') return b.endsWith('.gguf') && !/^mmproj|^mtp-|draft|imatrix/.test(b);
+  // Leave out helper files that ship next to a model and can't run on their own: vision projectors (mmproj),
+  // speculative-decoding drafters (draft, dflash, mtp, speculator) and importance matrices (imatrix).
+  if (format === 'gguf') return b.endsWith('.gguf') && !/mmproj|^mtp-|-mtp[-.]|draft|dflash|speculator|imatrix/.test(b);
   return b.endsWith('.safetensors');
 }
 function groupFiles(files, format) {
