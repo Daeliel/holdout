@@ -2,6 +2,17 @@
 
 New kits and changes, newest first.
 
+## 0.10.0 (2026-12-15)
+
+- The Gauntlet: eight trials to test your own model. A new skill that puts any model you run in LM Studio or Ollama through the same eight trials every time - following instructions, reasoning, reading a document, writing code, using tools, describing a picture, building an app and building a game - and gives you a scorecard. Say `run the gauntlet on <model name>` or `test my model`.
+- Five trials are scored by code. The other three (the picture prompt, the app and the game) wait for your eyes: you look at what the model made, tick a short checklist, and only then do they get a score. A trial nobody has judged never counts.
+- The questions are made fresh from a number called the seed, so there's no answer list for a model to have memorized, and two people on the same seed get the same questions.
+- Nothing leaves your machine. The kit talks to your own model server and nothing else, and the result files hold no user name, folder path or machine name.
+- One trial runs small pieces of code the model wrote. It asks you first, every run, and runs them in a box with no access to your files. That lowers the risk - it isn't a guarantee. The details are in [SAFETY.md](skills/models/gauntlet/docs/SAFETY.md).
+- Speed is shown next to the scores and is never part of one. A quick run takes about 15 to 20 minutes on a 9B model that thinks a lot; `--full` runs every question and can take over an hour.
+- Tested on Windows with LM Studio and Ollama. Mac and Linux are untested so far - if you try it there, [tell me how it went](https://github.com/Daeliel/holdout/issues/new?template=skill-problem.md).
+- The holdout skill itself is unchanged; its version number moves to 0.10.0 with the release.
+
 ## 0.9.2 (2026-12-14)
 
 - The holdout skill no longer offers helper files as if they were models. Some repos ship a small "drafter" next to the model (a file that only speeds up the main model and can't run on its own, often named dflash or mtp), and a vision add-on (mmproj). These are now always left out of the file list, so you can't end up downloading one instead of the model.

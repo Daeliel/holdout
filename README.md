@@ -35,6 +35,8 @@ Skills can tell an AI agent to run commands on your machine. Read a skill before
 
 The holdout skill also runs a small script of mine, [holdout.mjs](skills/models/holdout/scripts/holdout.mjs), when your computer has Node.js 18 or newer (every Pi install does). It has no outside dependencies and fits in one read, so you can check exactly what it does. Without Node.js, the skill falls back to plain step-by-step instructions ([MANUAL.md](skills/models/holdout/MANUAL.md)).
 
+The gauntlet skill runs its own script, [gauntlet.mjs](skills/models/gauntlet/scripts/gauntlet.mjs), also with no outside dependencies. It talks only to the model server on your own machine. One of its trials has the model write small pieces of code and then runs them to test them, so it asks you first, every run, and runs that code in a box with no access to your files. That lowers the risk - it isn't a guarantee. What the box does and doesn't block is in [SAFETY.md](skills/models/gauntlet/docs/SAFETY.md).
+
 ## Works best with a capable model
 
 Skills are instructions that an AI model reads and carries out, so the result depends on the model running them. I write every skill to work on small local models as well as large ones, but small models still misread steps more often. If a skill fails, gets stuck or does something odd, [report it](https://github.com/Daeliel/holdout/issues/new?template=skill-problem.md) and name the model you used. Those reports are how the skills get sturdier.
@@ -44,6 +46,7 @@ Skills are instructions that an AI model reads and carries out, so the result de
 | Kit | Type | What it does | The story behind it |
 |---|---|---|---|
 | [holdout](skills/models/holdout/SKILL.md) | Skill | Type `get <model name>`, `get the latest picks` or `add <model name> to my holdout`, and the model is yours for good: saved to your own drive with its license, a pinned version, checksums and a backup copy. Say it however you like: get, save, download, keep, archive | [Read the piece](https://read.juricadujmovic.com/p/nvidia-hugging-face-own-your-ai) |
+| [gauntlet](skills/models/gauntlet/SKILL.md) | Skill | Type `run the gauntlet on <model name>` or `test my model`, and the model you run on your own computer goes through the same eight trials every time: following instructions, reasoning, reading a document, writing code, using tools, describing a picture, building an app and building a game. You get a scorecard, and nothing leaves your machine. Works with LM Studio and Ollama. [How it works](skills/models/gauntlet/README.md) | In the newsletter on December 19 |
 
 ### Also from the lab (separate repos)
 

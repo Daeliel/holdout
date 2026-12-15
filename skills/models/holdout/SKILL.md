@@ -12,7 +12,7 @@ description: >-
   changing or disappearing.
 license: MIT
 metadata:
-  version: "0.9.2"
+  version: "0.10.0"
 ---
 
 # Your holdout
