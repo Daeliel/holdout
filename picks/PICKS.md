@@ -84,6 +84,82 @@ The models the installer sets up as a reader's first model, one per machine size
 - license: Apache 2.0
 - status: active
 
+## 2026-12-26
+
+### pick
+
+- repo: meta-models/Muse-Glimmer-1.5-30B-GGUF
+- file: Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf
+- params_b: 30
+- active_b: 30
+- commit: 916bf4e6737f6e99751310a7d4c569f21da516aa
+- sha256: ded20b3bb3e98b9872a53e6e4c59b4b2e4c77d793c9559ac5c534d415addeb91
+- size_gb: 15.7
+- min_gpu_gb: 24
+- min_mac_gb: 32
+- fits_on: 24 GB graphics card, or a 32 GB Mac, DGX Spark or Ryzen AI Max PC
+- aliases: muse glimmer, glimmer, muse glimmer 1.5, glimmer 1.5, muse glimmer 1.5 30b, glimmer 1.5 30b, meta glimmer, new glimmer
+- license: Apache 2.0, plus Meta's usage policy (a list of banned uses)
+- license_url: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF
+- status: active
+- piece: https://read.juricadujmovic.com/p/built-my-own-gadget-software-with-ai
+
+### small
+
+- repo: bartowski/gemma-4-12B-it-GGUF
+- file: gemma-4-12B-it-Q4_K_M.gguf
+- params_b: 12
+- active_b: 12
+- commit: 2ae7d41be21ca62de00a2d320ee9cec50daa3aa6
+- sha256: 3962624dcd25b947d889dc9ae1bf275b61db6cd4dbe694057f34fffef1671509
+- size_gb: 7.7
+- min_gpu_gb: 12
+- min_mac_gb: 16
+- fits_on: 12 GB graphics card, or a 16 GB Mac
+- aliases: gemma 4, gemma4, gemma 4 12b, gemma4 12b, gemma 12b, google gemma
+- license: Apache 2.0
+- license_url: https://huggingface.co/bartowski/gemma-4-12B-it-GGUF
+- status: active
+- piece: https://read.juricadujmovic.com/p/built-my-own-gadget-software-with-ai
+
+## 2026-12-19
+
+### pick
+
+- repo: meta-models/Muse-Glimmer-30B-GGUF
+- file: Muse-Glimmer-30B-KQuant-17GB-Q4_K_M.gguf
+- params_b: 30
+- active_b: 30
+- commit: b44f1072cf75e918a1b82a3a17b45c4389b076e7
+- sha256: 4cc57c0f51040a226e5a72cc47b7613f7772950e460a665f7083de89f183f60e
+- size_gb: 16.8
+- min_gpu_gb: 24
+- min_mac_gb: 32
+- fits_on: 24 GB graphics card, or a 32 GB Mac, DGX Spark or Ryzen AI Max PC
+- aliases: muse glimmer 30b, glimmer 30b, muse glimmer 1.0, glimmer 1.0
+- license: Apache 2.0, plus Meta's usage policy (a list of banned uses)
+- license_url: https://huggingface.co/meta-models/Muse-Glimmer-30B-GGUF
+- status: active
+- piece: https://read.juricadujmovic.com/p/ai-leaderboards-gamed-test-your-own-model
+
+### small
+
+- repo: bartowski/gemma-4-12B-it-GGUF
+- file: gemma-4-12B-it-Q4_K_M.gguf
+- params_b: 12
+- active_b: 12
+- commit: 2ae7d41be21ca62de00a2d320ee9cec50daa3aa6
+- sha256: 3962624dcd25b947d889dc9ae1bf275b61db6cd4dbe694057f34fffef1671509
+- size_gb: 7.7
+- min_gpu_gb: 12
+- min_mac_gb: 16
+- fits_on: 12 GB graphics card, or a 16 GB Mac
+- aliases: gemma 4, gemma4, gemma 4 12b, gemma4 12b, gemma 12b, google gemma
+- license: Apache 2.0
+- license_url: https://huggingface.co/bartowski/gemma-4-12B-it-GGUF
+- status: active
+- piece: https://read.juricadujmovic.com/p/ai-leaderboards-gamed-test-your-own-model
+
 ## 2026-12-09
 
 ### pick

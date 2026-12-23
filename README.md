@@ -46,7 +46,7 @@ Skills are instructions that an AI model reads and carries out, so the result de
 | Kit | Type | What it does | The story behind it |
 |---|---|---|---|
 | [holdout](skills/models/holdout/SKILL.md) | Skill | Type `get <model name>`, `get the latest picks` or `add <model name> to my holdout`, and the model is yours for good: saved to your own drive with its license, a pinned version, checksums and a backup copy. Say it however you like: get, save, download, keep, archive | [Read the piece](https://read.juricadujmovic.com/p/nvidia-hugging-face-own-your-ai) |
-| [gauntlet](skills/models/gauntlet/SKILL.md) | Skill | Type `run the gauntlet on <model name>` or `test my model`, and the model you run on your own computer goes through the same eight trials every time: following instructions, reasoning, reading a document, writing code, using tools, describing a picture, building an app and building a game. You get a scorecard, and nothing leaves your machine. Works with LM Studio and Ollama. [How it works](skills/models/gauntlet/README.md) | In the newsletter on December 19 |
+| [gauntlet](skills/models/gauntlet/SKILL.md) | Skill | Type `run the gauntlet on <model name>` or `test my model`, and the model you run on your own computer goes through the same eight trials every time: following instructions, reasoning, reading a document, writing code, using tools, describing a picture, building an app and building a game. You get a scorecard, and nothing leaves your machine. Works with LM Studio and Ollama. [How it works](skills/models/gauntlet/README.md) | [The AI leaderboards are gamed](https://read.juricadujmovic.com/p/ai-leaderboards-gamed-test-your-own-model) |
 
 ### Also from the lab (separate repos)
 

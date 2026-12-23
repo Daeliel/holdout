@@ -2,6 +2,17 @@
 
 New kits and changes, newest first.
 
+## 2026-12-22 (picks only, no new version)
+
+- The picks log now has the picks of the last two issues. December 19: Muse Glimmer 30B (Meta) and Gemma 4 12B (Google), from [The AI leaderboards are gamed](https://read.juricadujmovic.com/p/ai-leaderboards-gamed-test-your-own-model). December 26: Muse Glimmer 1.5 (Meta) is the new main pick, tested in the Gauntlet on December 22, and Gemma 4 12B stays the small-machine pick. `get the latest picks` fetches those two.
+- The December 26 picks are in the log a few days early. The piece that explains them goes out on December 26, and its link in the log works from that day.
+- Also tested this week and not in the log: Mistral 5 Nano. Its apps work and so do three of its four games, but on a single 24 GB graphics card each game took up to half an hour to write and its pong ran out of room on both tries, so it isn't a pick for that kind of machine. Its file also comes in two parts, which the log has no place for yet. The piece has the details.
+
+## 2026-12-21 (notes only, no new version)
+
+- PROMISES.md reviewed. None of the four Hugging Face signals changed status. Signal three (licenses) has a dated note: the public tracker still counts 37 changes, 9 of them more restrictive, but it has no December entries yet, while reports say several Chinese labs now publish weights later and under stricter terms. Signal four (identity checks) has a dated note too: the TRACE Act is now H.R. 11301, with no hearing or vote so far.
+- The second piece is out: [The AI leaderboards are gamed](https://read.juricadujmovic.com/p/ai-leaderboards-gamed-test-your-own-model). The Gauntlet's row in the README now links straight to it.
+
 ## 0.10.0 (2026-12-15)
 
 - The Gauntlet: eight trials to test your own model. A new skill that puts any model you run in LM Studio or Ollama through the same eight trials every time - following instructions, reasoning, reading a document, writing code, using tools, describing a picture, building an app and building a game - and gives you a scorecard. Say `run the gauntlet on <model name>` or `test my model`.
