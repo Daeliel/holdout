@@ -2,6 +2,10 @@
 
 New kits and changes, newest first.
 
+## 2026-12-23 (notes only, no new version)
+
+- The README now describes pi-client as it is today: a toolkit that lets a small local model carry a whole build on its own, from a blueprint to a tested result, with the guardrails as one part of it. Nothing in the kit itself changed.
+
 ## 2026-12-22 (picks only, no new version)
 
 - The picks log now has the picks of the last two issues. December 19: Muse Glimmer 30B (Meta) and Gemma 4 12B (Google), from [The AI leaderboards are gamed](https://read.juricadujmovic.com/p/ai-leaderboards-gamed-test-your-own-model). December 26: Muse Glimmer 1.5 (Meta) is the new main pick, tested in the Gauntlet on December 22, and Gemma 4 12B stays the small-machine pick. `get the latest picks` fetches those two.

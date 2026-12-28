@@ -52,7 +52,7 @@ Skills are instructions that an AI model reads and carries out, so the result de
 
 | Project | What it does |
 |---|---|
-| [pi-client](https://github.com/Daeliel/pi-client) | Guardrails that keep small local models from looping, faking results or breaking things, for the Pi coding agent |
+| [pi-client](https://github.com/Daeliel/pi-client) | A toolkit for the Pi coding agent that lets a small local model carry a whole build on its own: it writes a blueprint, builds it step by step, tests each step, looks things up on the web and shows you what it made, while its guardrails keep the model from looping, faking results or breaking things |
 | [Viture HUD](https://github.com/Daeliel/viture-hud) | Turns VITURE XR glasses into a sharp, private second screen on Windows PCs, including through an HDMI adapter |
 
 ## Want a kit?
