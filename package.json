@@ -20,7 +20,7 @@
     ]
   },
   "scripts": {
-    "test": "node tests/holdout.test.mjs && node tests/gauntlet/run.mjs"
+    "test": "node tests/holdout.test.mjs && node tests/gauntlet/run.mjs && node tests/rent-or-own.test.mjs"
   },
   "engines": {
     "node": ">=18"

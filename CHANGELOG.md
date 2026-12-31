@@ -2,6 +2,20 @@
 
 New kits and changes, newest first.
 
+## 2026-12-30 (new app and new picks, no new version)
+
+- Rent or own?: a calculator that shows what your AI costs you a month. It's the first app in the kit, and it's one web page with nothing to install: [apps/rent-or-own](apps/rent-or-own/README.md). Open it at [daeliel.github.io/holdout/apps/rent-or-own](https://daeliel.github.io/holdout/apps/rent-or-own/), or download the one file and double-click it. It puts three numbers side by side - a closed model paid by the token, an open-weights model paid by the token, and a machine you own, electricity included - and tells you which is cheapest for the amount you use. If you pay for a monthly plan, you enter its price and it becomes the fourth number. It says so when the answer is "keep renting".
+- It fetches today's prices from OpenRouter's public price list, with no account and no key, and for an open-weights model it lists every company that sells it and what each one charges. Offline, it works from a price list saved in the file and shows the date of that list.
+- Nothing you type leaves the page. It loads nothing from anywhere else, and its security rule only lets it read the price list.
+- One switch shows your month if the token prices double. The page also lists what its numbers leave out: quality, your time, how much a plan really covers, how much power your own machine draws, resale value, discounts and fees.
+- The sums are checked by `npm test`.
+- The repository now also works as a small website through GitHub Pages, so the calculator has an address of its own. The empty `.nojekyll` file tells GitHub to serve the files as they are, and `404.html` answers a wrong address with links to the calculator and the kit.
+- PROMISES.md reviewed. Signal one (regulators) has a dated note: on December 21 the European Commission said it will review Nvidia's purchase of Hugging Face, and Nvidia can't close the deal until the Commission clears it. Signal four (identity checks) has one too: no hearing or vote on the TRACE Act has been reported, and the bill expires with this Congress on January 3 unless it passes first. Signal three (licenses) is unchanged.
+- The picks log has the picks of January 2. Sage-A1.5-27B (Shanghai AI Laboratory) is the new main pick, tested in the Gauntlet on December 28 and again on December 30, and Gemma 4 12B stays the small-machine pick. `get the latest picks` fetches those two from now on.
+- The January 2 picks are in the log a few days early. The piece that explains them goes out on January 2, and its link in the log works from that day.
+- Also tested this week and not in the log: Nemotron-Labs Cascade-3 (Nvidia), whose pages look finished while one of its four apps and three of its four games don't work, and LLM-jp-4.2 8B (National Institute of Informatics), a small model that did worse than Gemma 4 12B. The piece has the details.
+- The skills didn't change, so the version number stays 0.10.0.
+
 ## 2026-12-23 (notes only, no new version)
 
 - The README now describes pi-client as it is today: a toolkit that lets a small local model carry a whole build on its own, from a blueprint to a tested result, with the guardrails as one part of it. Nothing in the kit itself changed.

@@ -1,0 +1,403 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src https://openrouter.ai; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Rent or own? What your AI costs a month - The Holdout</title>
+<style>
+:root{--bg:#07070d;--panel:#0b0b16;--line:#23233a;--text:#e9e9f2;--mute:#a9a9bd;--dim:#6f6f88;--cyan:#00F0FF;--pink:#FF28D2;--mono:ui-monospace,"Cascadia Mono","SF Mono",Consolas,Menlo,"DejaVu Sans Mono",monospace}
+*{box-sizing:border-box}
+html{background:var(--bg)}
+body{margin:0;color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+main{max-width:880px;margin:0 auto;padding:28px 18px 56px}
+.kicker{font:700 12px var(--mono);letter-spacing:.18em;color:var(--cyan);text-transform:uppercase}
+h1{font:700 34px/1.12 var(--mono);margin:8px 0 8px;background:linear-gradient(90deg,var(--cyan),var(--pink));-webkit-background-clip:text;background-clip:text;color:transparent;display:inline-block}
+.lead{color:var(--mute);max-width:660px;margin:0 0 18px}
+.status{font:12px var(--mono);color:var(--dim);display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:9px 0;margin-bottom:22px}
+.status b{color:var(--mute);font-weight:400}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--dim);margin-right:6px;vertical-align:middle}
+.dot.live{background:var(--cyan);box-shadow:0 0 8px var(--cyan)}
+.dot.saved{background:var(--pink)}
+section{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:18px 18px 16px;margin:0 0 16px}
+h2{font:700 15px var(--mono);letter-spacing:.06em;margin:0 0 12px;color:var(--text)}
+h2 span{color:var(--cyan)}
+label{display:block;font-size:13.5px;color:var(--mute);margin:0 0 5px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px 16px}
+input[type=number],select{width:100%;background:#05050a;color:var(--text);border:1px solid #2e2e4a;border-radius:4px;padding:9px 10px;font:15px var(--mono)}
+input[type=number]:focus,select:focus,button:focus-visible,input[type=range]:focus-visible,input[type=checkbox]:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+.hint{font-size:13px;color:var(--dim);margin:8px 0 0;max-width:720px}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+button{font:700 13px var(--mono);letter-spacing:.03em;background:#101022;color:var(--text);border:1px solid #2e2e4a;border-radius:4px;padding:9px 12px;cursor:pointer}
+button:hover{border-color:var(--cyan)}
+button[aria-pressed=true]{border-color:var(--cyan);color:var(--cyan);background:#06202a}
+button.small{font-weight:400;font-size:12px;padding:5px 9px}
+.check{display:flex;gap:9px;align-items:flex-start;color:var(--text);font-size:14.5px;margin:0 0 12px;cursor:pointer}
+.check input{margin-top:3px;width:17px;height:17px;accent-color:var(--cyan)}
+input[type=range]{width:100%;accent-color:var(--cyan)}
+.price{font:13px var(--mono);color:var(--mute);margin:6px 0 0;min-height:19px}
+.price em{font-style:normal;color:var(--text)}
+table{border-collapse:collapse;width:100%;font:13px var(--mono);margin-top:8px}
+th,td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--line);color:var(--mute);font-weight:400}
+th{color:var(--dim);font-size:11.5px;letter-spacing:.08em;text-transform:uppercase}
+td.n,th.n{text-align:right}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:12px;margin:4px 0 14px}
+.cards.four{grid-template-columns:repeat(auto-fit,minmax(176px,1fr))}
+.cards.four .tag{min-height:26px}
+.cards.four .card .what{min-height:62px}
+.plans{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}
+.card{border:1px solid var(--line);border-radius:6px;padding:14px;background:#08080f;position:relative;overflow:hidden}
+.card.win{border-color:transparent;background-image:linear-gradient(#08080f,#08080f),linear-gradient(135deg,var(--cyan),var(--pink));background-origin:border-box;background-clip:padding-box,border-box}
+.card .tag{font:700 10.5px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
+.card.win .tag{color:var(--cyan)}
+.card .money{font:700 30px/1.1 var(--mono);margin:8px 0 2px}
+.card .per{font-size:13px;color:var(--dim)}
+.card .what{font-size:13.5px;color:var(--mute);margin-top:8px;min-height:40px}
+.bar{height:6px;border-radius:3px;background:#17172a;margin-top:10px}
+.bar i{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,var(--cyan),var(--pink));min-width:2px}
+.verdict{font-size:16.5px;line-height:1.5;margin:0 0 6px}
+.verdict p{margin:0 0 8px}
+.warn{color:#ffd166}
+.notes{font-size:13px;color:var(--dim)}
+.notes li{margin:0 0 5px}
+a{color:var(--cyan)}
+footer{margin-top:26px;border-top:1px solid var(--line);padding-top:14px;font:12px var(--mono);color:var(--dim);display:flex;flex-wrap:wrap;gap:6px 18px;justify-content:space-between}
+@media (max-width:520px){h1{font-size:27px}.card .money{font-size:26px}table{font-size:12px}th,td{padding:5px 4px}th{font-size:10.5px;letter-spacing:.04em}#providerTable{overflow-x:auto}}
+</style>
+</head>
+<body>
+<main>
+<div class="kicker">The Holdout &middot; kit</div>
+<h1>Rent or own?</h1>
+<p class="lead">What your AI costs you a month by the token on a closed model, by the token on an open-weights model, and on a machine you own. Add your monthly plan and it becomes the fourth number. With today's prices, and with the honest answer even when the answer is "keep renting".</p>
+
+<div class="status" role="status" aria-live="polite">
+  <span><span class="dot" id="dot"></span><b id="statusText">Loading prices...</b></span>
+  <button class="small" id="refresh" type="button">Fetch today's prices</button>
+  <label class="check" style="margin:0;font-size:12px;color:var(--dim)"><input type="checkbox" id="offline" style="width:14px;height:14px;margin-top:1px"> Stay offline and use the saved price list</label>
+</div>
+
+<section aria-labelledby="h-use">
+  <h2 id="h-use"><span>1.</span> How much do you use AI in a month?</h2>
+  <div class="presets" role="group" aria-label="Examples">
+    <button type="button" data-preset="chat">A few chats a day</button>
+    <button type="button" data-preset="work">An all-day assistant</button>
+    <button type="button" data-preset="agent">A coding agent</button>
+  </div>
+  <div class="grid">
+    <div><label for="inM">Million tokens the model reads</label><input id="inM" type="number" min="0" step="0.1" inputmode="decimal"></div>
+    <div><label for="outM">Million tokens the model writes</label><input id="outM" type="number" min="0" step="0.1" inputmode="decimal"></div>
+    <div><label for="paid">Your monthly plan, in dollars (optional)</label><input id="paid" type="number" min="0" step="1" inputmode="decimal" placeholder="for example 20"><div class="plans" role="group" aria-label="Plan examples"><button type="button" class="small" data-plan="0">Free</button><button type="button" class="small" data-plan="20">$20</button><button type="button" class="small" data-plan="100">$100</button><button type="button" class="small" data-plan="200">$200</button></div></div>
+  </div>
+  <div style="margin-top:14px">
+    <label for="cache">How much of the reading is re-reading? <span id="cacheVal" style="color:var(--text)"></span></label>
+    <input id="cache" type="range" min="0" max="90" step="5">
+  </div>
+  <p class="hint">A token is a piece of a word, and a page of text is about 700 tokens. The three buttons are examples. If your provider's usage page shows your tokens, put in your own numbers. An agent reads the same files again and again, and companies charge much less for text a model has read before. If you pay for a subscription, enter its price, or press Free if a free tier is all you use.</p>
+</section>
+
+<section aria-labelledby="h-rent">
+  <h2 id="h-rent"><span>2.</span> If you pay by the token</h2>
+  <div class="grid">
+    <div><label for="closed">A closed model</label><select id="closed"></select><p class="price" id="closedPrice"></p></div>
+    <div><label for="open">An open-weights model</label><select id="open"></select><p class="price" id="openPrice"></p></div>
+  </div>
+  <p class="price" id="providers"></p>
+  <div id="providerTable"></div>
+  <p class="hint">Closed models can only be rented from the company that made them, or from a partner it chose. An open-weights model is a file anybody may run, so many companies sell it and you can run it too.</p>
+</section>
+
+<section aria-labelledby="h-own">
+  <h2 id="h-own"><span>3.</span> If you own</h2>
+  <label class="check"><input type="checkbox" id="owned"> I already own a machine that runs this model</label>
+  <div class="grid">
+    <div><label for="price">Price of the machine, in dollars</label><input id="price" type="number" min="0" step="50" inputmode="decimal"></div>
+    <div><label for="years">Years you will use it</label><input id="years" type="number" min="0.5" step="0.5" inputmode="decimal"></div>
+    <div><label for="watts">Watts it draws while it works</label><input id="watts" type="number" min="1" step="10" inputmode="decimal"></div>
+    <div><label for="kwh">Price of electricity, in dollars per kWh</label><input id="kwh" type="number" min="0" step="0.01" inputmode="decimal"></div>
+    <div><label for="tps">Tokens it writes per second</label><input id="tps" type="number" min="0.5" step="1" inputmode="decimal"></div>
+  </div>
+  <p class="hint">Put in your own numbers, because the ones here are only examples. If you don't know how fast your machine writes, ask the model for a long answer and read the speed your app shows, in tokens per second.</p>
+</section>
+
+<section aria-labelledby="h-res">
+  <h2 id="h-res"><span>=</span> Your month</h2>
+  <label class="check"><input type="checkbox" id="double"> Show what happens if the token prices double</label>
+  <div class="cards" id="cards"></div>
+  <div class="verdict" id="verdict"></div>
+  <table aria-label="Totals over time"><thead><tr><th></th><th class="n">1 month</th><th class="n">1 year</th><th class="n">3 years</th></tr></thead><tbody id="totals"></tbody></table>
+</section>
+
+<section aria-labelledby="h-notes">
+  <h2 id="h-notes"><span>?</span> What these numbers leave out</h2>
+  <ul class="notes">
+    <li>Privacy and control. Whatever you send to a rented model, closed or open-weights, goes to somebody else's computer. On a machine you own, your chats, your files and your results stay with you, and nobody can switch the model off. This page can't put a price on that, and for many people it is the main reason to own.</li>
+    <li>Quality. A closed model may do a job that an open-weights model can't, and the other way round. The file you run at home is often a smaller, compressed copy of the model, and it can answer a little worse than the full one. Test your own model before you trust any of this.</li>
+    <li>Your time. A machine you own has to be set up and looked after.</li>
+    <li>Subscriptions. The two rented numbers are prices by the token. A token price is what you pay through an API, and what several plans charge once you pass their limits. A monthly plan can carry far more use than its price would buy by the token, and the companies don't publish how much, so the page can't work it out for you. Enter what your plan costs and it shows up as a fourth number, which only counts while the plan's limits cover your use.</li>
+    <li>Power. The page counts the watts you enter for every hour the machine works. What a machine really draws depends on the machine and on the model, and a Mac draws a fraction of what a PC with a big graphics card draws, so put in your own numbers.</li>
+    <li>The rest of the machine. The page charges the whole machine to AI, although the same computer does everything else you use it for, and you can keep doing everyday work on it while a model runs. It also leaves out what the machine is worth when you sell it, and the electricity it uses while it waits.</li>
+    <li>Discounts for work that can wait, fees a marketplace adds when you buy through it, and price changes after today.</li>
+    <li>Where a price list has no price for re-read text, the page counts a tenth of the normal price. Some companies charge a little extra the first time they store text for re-reading, and the page leaves that out. It assumes a machine reads about 15 times faster than it writes.</li>
+  </ul>
+</section>
+
+<footer>
+  <span>Run it. Keep it. Own it.</span>
+  <span>Nothing you type leaves this page. It only fetches the public price list from OpenRouter.</span>
+  <span><a href="https://read.juricadujmovic.com" rel="noopener">The Holdout</a> &middot; <a href="https://github.com/Daeliel/holdout" rel="noopener">the free kit</a> &middot; v1.0</span>
+</footer>
+</main>
+
+<script>
+"use strict";
+/*<core>*/
+// The sums. No network and no page in here, so the tests can run them on their own.
+var CACHE_RULE = 0.1;     // re-read text costs about a tenth where a price list has no number for it
+var PROMPT_SPEEDUP = 15;  // a machine reads about 15 times faster than it writes
+
+// use: { inM, outM, cache }  millions of tokens a month, and the share of the reading that is re-reading (0 to 0.9)
+// model: { in, out, cacheIn } dollars per million tokens; cacheIn may be null
+function rentCost(use, model, factor) {
+  var f = factor || 1;
+  var cached = model.cacheIn == null ? model.in * CACHE_RULE : model.cacheIn;
+  var fresh = use.inM * (1 - use.cache), again = use.inM * use.cache;
+  return f * (fresh * model.in + again * cached + use.outM * model.out);
+}
+// own: { owned, price, years, watts, kwh, tps }
+function ownCost(use, own) {
+  var writeHours = use.outM * 1e6 / own.tps / 3600;
+  var readHours = use.inM * (1 - use.cache) * 1e6 / (own.tps * PROMPT_SPEEDUP) / 3600;
+  var hours = writeHours + readHours;
+  var energy = hours * own.watts / 1000;
+  var electricity = energy * own.kwh;
+  var machine = own.owned ? 0 : own.price / (own.years * 12);
+  return { hours: hours, hoursPerDay: hours / 30, energy: energy, electricity: electricity, machine: machine, total: machine + electricity };
+}
+// Months until the machine has paid for itself against a monthly rent. Infinity when it never does.
+function breakEvenMonths(price, rent, electricity) {
+  var saving = rent - electricity;
+  return saving > 0 ? price / saving : Infinity;
+}
+function money(x) {
+  if (!isFinite(x)) return "-";
+  if (x < 0.005) return "$0.00";
+  if (x < 100) return "$" + x.toFixed(2);
+  return "$" + Math.round(x).toLocaleString("en-US");
+}
+function months(m) {
+  if (!isFinite(m)) return "never";
+  if (m < 1) return "less than a month";
+  if (m < 24) return Math.ceil(m) + (Math.ceil(m) === 1 ? " month" : " months");
+  return (m / 12).toFixed(1).replace(/\.0$/, "") + " years";
+}
+// A whole number of dollars without cents, anything else like money().
+function dollars(x) { return x === Math.round(x) ? "$" + x.toLocaleString("en-US") : money(x); }
+// What to say about a monthly plan next to the three numbers. paid: dollars a month, 0 for a free tier.
+// rc and ro: the same use by the token on the closed and on the open-weights model. o: what ownCost() returned.
+function planLine(paid, rc, ro, o, own, closedName, openName) {
+  var cover = "for as long as its limits cover this much use";
+  var low = Math.min(rc, ro, o.total), s;
+  if (paid === 0) s = "A free tier costs you nothing " + cover + ". By the token, the same use would cost " + money(rc) + " on " + closedName + " and " + money(ro) + " on " + openName + ".";
+  else if (paid <= low) s = "Your " + dollars(paid) + " plan is the cheapest of the four, " + cover + ". Past its limits you wait or you pay by the token, and by the token the same use costs " + money(rc) + " on " + closedName + ".";
+  else if (paid < rc) s = "Your " + dollars(paid) + " plan costs less than the same use by the token on " + closedName + ", which is " + money(rc) + ", " + cover + "." + (ro < paid ? " By the token, " + openName + " would cost less than your plan." : "");
+  else s = "By the token, the same use would cost less than your " + dollars(paid) + " plan on both models.";
+  if (paid > 0 && own.owned && o.electricity < paid) s += " The machine you already own does the same work for " + money(o.electricity) + " of electricity.";
+  if (paid > 0 && paid < rc && !own.owned) {
+    var be = breakEvenMonths(own.price, paid, o.electricity);
+    s += be > own.years * 12 ? " Against your plan, a " + money(own.price) + " machine would not pay for itself within " + own.years + " years." : " Against your plan, a " + money(own.price) + " machine pays for itself after " + months(be) + ".";
+  }
+  return s;
+}
+// how far a company compressed the model, in plain words (fp4, int4, fp8, bf16, fp32 or unknown)
+function precision(q) {
+  var m = /^(?:fp|int|bf)(\d{1,2})$/.exec(String(q || "").toLowerCase());
+  if (!m) return "not stated";
+  var bits = parseInt(m[1], 10);
+  return bits + "-bit, " + (bits < 16 ? "compressed" : "full");
+}
+/*</core>*/
+
+// A price list saved inside the file, for when you stay offline. Dollars per million tokens: [id, name, open-weights, read, written, re-read].
+var SAVED = { date: "30 December 2026", rows: [
+["anthropic/claude-opus-5.6","Claude Opus 5.6",0,4,20,0.2],["anthropic/claude-sonnet-5.6","Claude Sonnet 5.6",0,2,10,0.1],["anthropic/claude-haiku-5.5","Claude Haiku 5.5",0,0.1,0.5,0.01],["anthropic/claude-fable-5.2","Claude Fable 5.2",0,8,40,0.2],
+["openai/gpt-6.3-astra","GPT-6.3 Astra",0,8,40,0.4],["openai/gpt-6.2-sol","GPT-6.2 Sol",0,2,10,0.1],["openai/gpt-6.1-terra","GPT-6.1 Terra",0,1,5,0.05],["openai/gpt-6-luna","GPT-6 Luna",0,0.1,0.5,0.01],
+["google/gemini-4-carbon","Gemini 4 Carbon",0,4,20,0.2],["google/gemini-4-neon","Gemini 4 Neon",0,3,15,0.15],["google/gemini-4-hydrogen","Gemini 4 Hydrogen",0,1.5,7.5,0.075],["google/gemini-3.8-flash","Gemini 3.8 Flash",0,0.825,4.125,0.0825],["google/gemini-3.6-flash","Gemini 3.6 Flash",0,0.75,3.75,0.075],
+["qwen/qwen4-max","Qwen4 Max",0,1.425,4.275,0.07125],["moonshotai/kimi-k3.2-flash","Kimi K3.2 Flash",0,0.3,1.2,0.006],
+["meta/muse-glimmer-1.5","Muse Glimmer 1.5",1,0.3,1.2,0.04],["meta/muse-glimmer-30b","Muse Glimmer 30B",1,0.3,1.2,0.04],["qwen/qwen4-35b-a3b","Qwen4 35B A3B",1,0.06,0.36,0.003],["qwen/qwen3.8-27b","Qwen3.8 27B",1,0.06,1.96,0.059],["qwen/qwen3.5-9b","Qwen3.5 9B",1,0.085,0.125,0.0765],
+["google/gemma-4-31b-it","Gemma 4 31B",1,0.087,0.146,0.044],["google/gemma-4-26b-a4b-it","Gemma 4 26B A4B",1,0.0455,0.221,0.02275],["mistralai/mistral-5-nano","Mistral 5 Nano",1,0.042,0.12,0.005],["mistralai/mistral-5-flash","Mistral 5 Flash",1,0.084,0.24,0.01],
+["deepseek/deepseek-v4.1-flash-1214","DeepSeek V4.1 Flash 1214",1,0.15,0.6,0.003],["deepseek/deepseek-v4-pro-0813","DeepSeek V4 Pro 0813",1,1.32,3.96,0.044],["z-ai/glm-5.4","GLM 5.4",1,1.4,4.4,0.26],["z-ai/glm-5.3-flash","GLM 5.3 Flash",1,0.075,0.25,0.015],
+["tencent/hy4.1-flash","Hy4.1 flash",1,0.035,0.1405,0.0015],["minimax/minimax-m3.1-flash","MiniMax M3.1 Flash",1,0.075,0.3,0.0075],["nvidia/nemotron-3.5-lightning","Nemotron 3.5 Lightning",1,0.05,0.16,0.01],["ibm-granite/granite-4.2-8b","Granite 4.2 8B",1,0.06,0.15,0.015],["amazon/ergo-1.0","Amazon Ergo",1,1,3,0.03]
+]};
+var PRESETS = { chat: { inM: 3, outM: 0.6, cache: 0 }, work: { inM: 30, outM: 5, cache: 30 }, agent: { inM: 600, outM: 20, cache: 80 } };
+var DEFAULTS = { preset: "work", closed: "anthropic/claude-sonnet-5.6", open: "meta/muse-glimmer-1.5", price: 2000, years: 4, watts: 350, kwh: 0.25, tps: 35 };
+var API = "https://openrouter.ai/api/v1/models";
+var NO_LIST = "The list of companies that sell this model did not load.";
+
+var $ = function (id) { return document.getElementById(id); };
+var models = [], source = "saved", fetchedAt = null, endpoints = null, endpointsFor = null;
+
+function el(tag, text, cls) { var e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; }
+function num(id, fallback) { var v = parseFloat($(id).value); return isFinite(v) && v >= 0 ? v : fallback; }
+function fromSaved() { return SAVED.rows.map(function (r) { return { id: r[0], name: r[1], author: r[0].split("/")[0], open: !!r[2], in: r[3], out: r[4], cacheIn: r[5] > 0 ? r[5] : null }; }); }
+function fromApi(list) {
+  var out = [];
+  list.forEach(function (x) {
+    if (!x || typeof x.id !== "string" || !x.pricing) return;
+    if (x.id.indexOf(":") !== -1 || x.id.charAt(0) === "~") return;
+    var pin = parseFloat(x.pricing.prompt) * 1e6, pout = parseFloat(x.pricing.completion) * 1e6;
+    if (!(pin > 0) || !(pout > 0)) return;
+    var mods = x.architecture && x.architecture.output_modalities;
+    if (Array.isArray(mods) && mods.indexOf("text") === -1) return;
+    var c = parseFloat(x.pricing.input_cache_read) * 1e6;
+    out.push({ id: x.id, name: String(x.name || x.id).replace(/^[^:]{1,40}:\s*/, "").trim(), author: x.id.split("/")[0], open: !!x.is_open_weight, in: pin, out: pout, cacheIn: c > 0 ? c : null });
+  });
+  return out;
+}
+function fill(select, list, wanted) {
+  var keep = select.value || wanted;
+  select.textContent = "";
+  var groups = {};
+  list.slice().sort(function (a, b) { return a.author.localeCompare(b.author) || a.name.localeCompare(b.name); }).forEach(function (m) {
+    if (!groups[m.author]) { groups[m.author] = document.createElement("optgroup"); groups[m.author].label = m.author; select.appendChild(groups[m.author]); }
+    var o = el("option", m.name); o.value = m.id; groups[m.author].appendChild(o);
+  });
+  if (list.some(function (m) { return m.id === keep; })) select.value = keep;
+  else if (list.some(function (m) { return m.id === wanted; })) select.value = wanted;
+}
+function setModels(list, src) {
+  models = list; source = src;
+  fill($("closed"), models.filter(function (m) { return !m.open; }), DEFAULTS.closed);
+  fill($("open"), models.filter(function (m) { return m.open; }), DEFAULTS.open);
+  var dot = $("dot"), t = $("statusText");
+  if (src === "live") { dot.className = "dot live"; t.textContent = "Prices fetched from OpenRouter at " + fetchedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) + ": " + models.length + " models"; }
+  else { dot.className = "dot saved"; t.textContent = "Saved price list of " + SAVED.date + " (" + models.length + " models). These prices may be out of date."; }
+  endpoints = null; endpointsFor = null;
+  render(); loadProviders();
+}
+function loadLive() {
+  if ($("offline").checked) { setModels(fromSaved(), "saved"); return; }
+  $("statusText").textContent = "Fetching today's prices...";
+  var ctrl = new AbortController(), timer = setTimeout(function () { ctrl.abort(); }, 12000);
+  fetch(API, { signal: ctrl.signal, credentials: "omit", referrerPolicy: "no-referrer", cache: "no-store" })
+    .then(function (r) { if (!r.ok) throw new Error("status " + r.status); return r.json(); })
+    .then(function (j) { var list = fromApi(Array.isArray(j.data) ? j.data : []); if (list.length < 20) throw new Error("short list"); fetchedAt = new Date(); setModels(list, "live"); })
+    .catch(function () { setModels(fromSaved(), "saved"); $("statusText").textContent = "Could not reach the price list, so this is the saved one of " + SAVED.date + ". These prices may be out of date."; })
+    .then(function () { clearTimeout(timer); });
+}
+function pick(id) { var v = $(id).value; for (var i = 0; i < models.length; i++) if (models[i].id === v) return models[i]; return null; }
+function loadProviders() {
+  var m = pick("open"); $("providers").textContent = ""; $("providerTable").textContent = "";
+  if (!m || source !== "live" || $("offline").checked) { if (m && source !== "live") $("providers").textContent = "Go online to see every company that sells this model."; return; }
+  var id = m.id; endpointsFor = id;
+  fetch(API + "/" + id.split("/").map(encodeURIComponent).join("/") + "/endpoints", { credentials: "omit", referrerPolicy: "no-referrer" })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (j) {
+      if (endpointsFor !== id) return;
+      if (!j) { $("providers").textContent = NO_LIST; return; }
+      var eps = j && j.data && Array.isArray(j.data.endpoints) ? j.data.endpoints : [];
+      endpoints = eps.map(function (e) { return { who: String(e.provider_name || "?"), quant: String(e.quantization || ""), in: parseFloat(e.pricing && e.pricing.prompt) * 1e6, out: parseFloat(e.pricing && e.pricing.completion) * 1e6 }; })
+        .filter(function (e) { return e.in > 0 && e.out > 0; }).sort(function (a, b) { return (a.in + a.out) - (b.in + b.out); });
+      showProviders(m);
+    }).catch(function () { if (endpointsFor === id) $("providers").textContent = NO_LIST; });
+}
+function showProviders(m) {
+  var p = $("providers"), box = $("providerTable"); p.textContent = ""; box.textContent = "";
+  if (!endpoints || !endpoints.length) return;
+  var lo = endpoints[0], hi = endpoints[endpoints.length - 1], offers = endpoints.length, seen = {};
+  endpoints.forEach(function (e) { seen[e.who] = true; });
+  var n = Object.keys(seen).length;
+  p.appendChild(document.createTextNode(offers === 1 ? "One company sells " + m.name + " here: " : n + " companies sell " + m.name + " here" + (offers > n ? ", with " + offers + " offers between them" : "") + ". Cheapest: "));
+  p.appendChild(el("em", money(lo.in) + " read, " + money(lo.out) + " written"));
+  if (offers > 1) { p.appendChild(document.createTextNode(". Dearest: ")); p.appendChild(el("em", money(hi.in) + " read, " + money(hi.out) + " written")); }
+  p.appendChild(document.createTextNode(" per million tokens."));
+  var table = document.createElement("table"), head = document.createElement("tr");
+  ["Company", "Read", "Written", "Precision"].forEach(function (h, i) { var th = el("th", h); if (i === 1 || i === 2) th.className = "n"; head.appendChild(th); });
+  var thead = document.createElement("thead"); thead.appendChild(head); table.appendChild(thead);
+  var body = document.createElement("tbody");
+  endpoints.forEach(function (e) { var tr = document.createElement("tr"); tr.appendChild(el("td", e.who)); tr.appendChild(el("td", money(e.in), "n")); tr.appendChild(el("td", money(e.out), "n")); tr.appendChild(el("td", precision(e.quant))); body.appendChild(tr); });
+  table.appendChild(body); box.appendChild(table);
+  box.appendChild(el("p", "Precision says how far a company compressed the model to run it cheaply. A 4-bit copy is the kind of file most people run at home, and it can answer a little worse than the full 16-bit model.", "hint"));
+}
+function priceLine(node, m) {
+  node.textContent = ""; if (!m) return;
+  node.appendChild(el("em", money(m.in))); node.appendChild(document.createTextNode(" per million read, "));
+  node.appendChild(el("em", money(m.out))); node.appendChild(document.createTextNode(" per million written"));
+  if (m.cacheIn != null) { node.appendChild(document.createTextNode(", ")); node.appendChild(el("em", money(m.cacheIn))); node.appendChild(document.createTextNode(" re-read")); }
+}
+function card(tag, amount, what, share, win) {
+  var c = el("div", null, "card" + (win ? " win" : ""));
+  c.appendChild(el("div", tag, "tag")); c.appendChild(el("div", money(amount), "money")); c.appendChild(el("div", "a month", "per")); c.appendChild(el("div", what, "what"));
+  var bar = el("div", null, "bar"), fillBar = document.createElement("i"); fillBar.style.width = Math.max(1, Math.min(100, share * 100)) + "%"; bar.appendChild(fillBar); c.appendChild(bar);
+  return c;
+}
+function render() {
+  var use = { inM: num("inM", 0), outM: num("outM", 0), cache: Math.min(0.9, num("cache", 0) / 100) };
+  var own = { owned: $("owned").checked, price: num("price", 0), years: Math.max(0.5, num("years", 4)), watts: Math.max(1, num("watts", 350)), kwh: num("kwh", 0.25), tps: Math.max(0.5, num("tps", 35)) };
+  var f = $("double").checked ? 2 : 1, mc = pick("closed"), mo = pick("open");
+  $("cacheVal").textContent = Math.round(use.cache * 100) + "%";
+  $("price").disabled = own.owned; $("years").disabled = own.owned;
+  priceLine($("closedPrice"), mc); priceLine($("openPrice"), mo);
+  var cards = $("cards"), verdict = $("verdict"), totals = $("totals");
+  cards.textContent = ""; verdict.textContent = ""; totals.textContent = "";
+  if (!mc || !mo) return;
+  var rc = rentCost(use, mc, f), ro = rentCost(use, mo, f), o = ownCost(use, own);
+  var paid = num("paid", NaN), plan = isFinite(paid);
+  var top = Math.max(rc, ro, o.total, plan ? paid : 0, 0.0001), low = Math.min(rc, ro, o.total);
+  var planWins = plan && paid <= low;
+  cards.className = "cards" + (plan ? " four" : "");
+  Array.prototype.forEach.call(document.querySelectorAll("[data-plan]"), function (b) { b.setAttribute("aria-pressed", plan && parseFloat(b.getAttribute("data-plan")) === paid ? "true" : "false"); });
+  var doubled = f === 2 ? ", prices doubled" : "";
+  cards.appendChild(card("Closed, by the token", rc, mc.name + doubled, rc / top, !planWins && rc === low));
+  cards.appendChild(card("Open-weights, by the token", ro, mo.name + doubled, ro / top, !planWins && ro === low && rc !== low));
+  cards.appendChild(card("Your own machine", o.total, own.owned ? "Electricity only, the machine is already yours" : money(o.machine) + " for the machine and " + money(o.electricity) + " for electricity", o.total / top, !planWins && o.total === low && rc !== low && ro !== low));
+  if (plan) cards.appendChild(card("Your plan", paid, paid === 0 ? "A free tier, while its limits cover this much use" : "A flat price, while its limits cover this much use", paid / top, planWins));
+  function say(text, cls) { verdict.appendChild(el("p", text, cls)); }
+  if (use.inM + use.outM <= 0) { say("Enter how much you use, or press one of the three examples."); return; }
+  if (own.owned) {
+    say("The machine is already yours, so this month costs you " + money(o.electricity) + " in electricity. By the token, the same work would cost " + money(ro) + " on " + mo.name + " and " + money(rc) + " on " + mc.name + ".");
+  } else if (o.total <= ro && o.total <= rc) {
+    say("Owning is the cheapest of the three at this much use. Against prices by the token, the machine pays for itself after " + months(breakEvenMonths(own.price, ro, o.electricity)) + " on " + mo.name + ", and after " + months(breakEvenMonths(own.price, rc, o.electricity)) + " on " + mc.name + ".");
+  } else if (ro <= rc) {
+    var be = breakEvenMonths(own.price, ro, o.electricity), beC = breakEvenMonths(own.price, rc, o.electricity);
+    say("By the token, " + mo.name + " is the cheapest of the three at this much use. " + (be > own.years * 12 ? "A " + money(own.price) + " machine would not pay for itself against it within " + own.years + " years." : "A " + money(own.price) + " machine would pay for itself against it after " + months(be) + "."));
+    if (isFinite(beC)) say(beC > own.years * 12 ? "Against " + mc.name + " by the token, the same machine would need " + months(beC) + " to pay for itself, which is longer than the " + own.years + " years you plan to use it." : "Against " + mc.name + " by the token, the same machine pays for itself after " + months(beC) + ".");
+  } else {
+    say("By the token, " + mc.name + " is the cheapest of the three at this much use.");
+  }
+  if (ro > 0 && rc > ro) say("The closed model costs " + (rc / ro >= 10 ? Math.round(rc / ro) : (rc / ro).toFixed(1)) + " times as much as the open-weights model for the same number of tokens. Whether the closed model is worth the difference depends on the work, so test both on yours.");
+  if (o.hoursPerDay > 20) say("One machine cannot keep up: this much work would keep it busy " + Math.round(o.hoursPerDay) + " hours a day. You would need a faster machine or more than one.", "warn");
+  if (plan) say(planLine(paid, rc, ro, o, own, mc.name, mo.name));
+  [["Closed, by the token", rc], ["Open-weights, by the token", ro], ["Your own machine", o.total]].concat(plan ? [["Your plan", paid]] : []).forEach(function (row) {
+    var tr = document.createElement("tr"); tr.appendChild(el("td", row[0]));
+    var machineOnce = row[0] === "Your own machine" && !own.owned;
+    [1, 12, 36].forEach(function (n) { var v = machineOnce ? Math.min(n, own.years * 12) * o.machine + n * o.electricity : n * row[1]; tr.appendChild(el("td", money(v), "n")); });
+    totals.appendChild(tr);
+  });
+}
+function applyPreset(name) {
+  var p = PRESETS[name]; if (!p) return;
+  $("inM").value = p.inM; $("outM").value = p.outM; $("cache").value = p.cache;
+  Array.prototype.forEach.call(document.querySelectorAll("[data-preset]"), function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-preset") === name ? "true" : "false"); });
+  render();
+}
+function start() {
+  $("price").value = DEFAULTS.price; $("years").value = DEFAULTS.years; $("watts").value = DEFAULTS.watts; $("kwh").value = DEFAULTS.kwh; $("tps").value = DEFAULTS.tps;
+  Array.prototype.forEach.call(document.querySelectorAll("[data-preset]"), function (b) { b.addEventListener("click", function () { applyPreset(b.getAttribute("data-preset")); }); });
+  ["inM", "outM", "cache"].forEach(function (id) { $(id).addEventListener("input", function () { Array.prototype.forEach.call(document.querySelectorAll("[data-preset]"), function (b) { b.setAttribute("aria-pressed", "false"); }); render(); }); });
+  ["paid", "price", "years", "watts", "kwh", "tps"].forEach(function (id) { $(id).addEventListener("input", render); });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-plan]"), function (b) { b.addEventListener("click", function () { var v = b.getAttribute("data-plan"); $("paid").value = b.getAttribute("aria-pressed") === "true" ? "" : v; render(); }); });
+  ["owned", "double"].forEach(function (id) { $(id).addEventListener("change", render); });
+  $("closed").addEventListener("change", render);
+  $("open").addEventListener("change", function () { render(); loadProviders(); });
+  $("refresh").addEventListener("click", loadLive);
+  $("offline").addEventListener("change", loadLive);
+  models = fromSaved(); fill($("closed"), models.filter(function (m) { return !m.open; }), DEFAULTS.closed); fill($("open"), models.filter(function (m) { return m.open; }), DEFAULTS.open);
+  applyPreset(DEFAULTS.preset);
+  loadLive();
+}
+if (typeof document !== "undefined") start();
+</script>
+</body>
+</html>

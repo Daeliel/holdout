@@ -84,6 +84,44 @@ The models the installer sets up as a reader's first model, one per machine size
 - license: Apache 2.0
 - status: active
 
+## 2027-01-02
+
+### pick
+
+- repo: InternScience/Sage-A1.5-27B-Q4_K_M-GGUF
+- file: Sage-A1.5-27B-Q4_K_M.gguf
+- params_b: 27
+- active_b: 27
+- commit: bef4453699b60e6909456ad46f503d4a2657dd7f
+- sha256: 9641ab2213c9b21f39f5772215c1ce27abd6823937287e7c630202c41a1e14b7
+- size_gb: 16.8
+- min_gpu_gb: 24
+- min_mac_gb: 32
+- fits_on: 24 GB graphics card, or a 32 GB Mac, DGX Spark or Ryzen AI Max PC
+- aliases: sage, sage a1.5, sage-a1.5, sage a1.5 27b, sage 27b, internscience sage
+- license: Apache 2.0
+- license_url: https://huggingface.co/InternScience/Sage-A1.5-27B-Q4_K_M-GGUF
+- status: active
+- piece: https://read.juricadujmovic.com/p/is-running-your-own-ai-cheaper-than-renting
+
+### small
+
+- repo: bartowski/gemma-4-12B-it-GGUF
+- file: gemma-4-12B-it-Q4_K_M.gguf
+- params_b: 12
+- active_b: 12
+- commit: 2ae7d41be21ca62de00a2d320ee9cec50daa3aa6
+- sha256: 3962624dcd25b947d889dc9ae1bf275b61db6cd4dbe694057f34fffef1671509
+- size_gb: 7.7
+- min_gpu_gb: 12
+- min_mac_gb: 16
+- fits_on: 12 GB graphics card, or a 16 GB Mac
+- aliases: gemma 4, gemma4, gemma 4 12b, gemma4 12b, gemma 12b, google gemma
+- license: Apache 2.0
+- license_url: https://huggingface.co/bartowski/gemma-4-12B-it-GGUF
+- status: active
+- piece: https://read.juricadujmovic.com/p/is-running-your-own-ai-cheaper-than-renting
+
 ## 2026-12-26
 
 ### pick
